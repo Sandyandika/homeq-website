@@ -13,6 +13,7 @@ import {
   Percent,
   ShieldAlert,
   Star,
+  TicketCheck,
   Trophy,
   X,
 } from 'lucide-react';
@@ -22,6 +23,7 @@ import HighlightManager from './HighlightManager';
 import RankingManager from './RankingManager';
 import InsightManager from './InsightManager';
 import ReportManager from './ReportManager';
+import RewardTransactionManager from './RewardTransactionManager';
 import AuditLogViewer from './AuditLogViewer';
 
 type AdminTab =
@@ -30,6 +32,7 @@ type AdminTab =
   | 'highlight'
   | 'insight'
   | 'ranking'
+  | 'rewards'
   | 'report'
   | 'audit';
 
@@ -48,6 +51,7 @@ const SUBNAV_ITEMS: {
   { key: 'highlight', label: 'Highlight', icon: Star },
   { key: 'insight', label: 'Insight', icon: BarChart3 },
   { key: 'ranking', label: 'Peringkat Agent', icon: Trophy },
+  { key: 'rewards', label: 'HOMEQ REWARDS', icon: TicketCheck },
   { key: 'report', label: 'Report Kerja', icon: CheckSquare },
   { key: 'audit', label: 'Audit Log', icon: ShieldAlert },
 ];
@@ -204,6 +208,7 @@ export default function AdminPortalClient({
           {activeTab === 'highlight' && <HighlightManager />}
           {activeTab === 'ranking' && <RankingManager />}
           {activeTab === 'insight' && <InsightManager />}
+          {activeTab === 'rewards' && <RewardTransactionManager />}
           {activeTab === 'report' && <ReportManager />}
           {activeTab === 'audit' && <AuditLogViewer />}
         </main>

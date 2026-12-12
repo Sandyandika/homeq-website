@@ -55,22 +55,29 @@ enum WebsiteEventType {
   SEARCH_FILTER
 }
 
-model User {
-  id           Int       @id @default(autoincrement())
-  name         String    @db.VarChar(150)
-  email        String    @unique @db.VarChar(191)
-  phone        String?   @db.VarChar(30)
-  passwordHash String    @map("password_hash") @db.VarChar(255)
-  role         UserRole  @default(MEMBER)
-  isActive     Boolean   @default(true) @map("is_active")
-  createdAt    DateTime  @default(now()) @map("created_at")
-  updatedAt    DateTime  @updatedAt @map("updated_at")
+enum RewardTransactionStatus {
+  PENDING
+  VALID
+  REJECTED
+}
 
-  agentProfile     AgentProfile?
-  memberProfile    MemberProfile?
-  createdRankings  AgentRanking[]    @relation("RankingCreator")
-  adminWorkReports AdminWorkReport[]
-  auditLogs        AuditLog[]
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String   @db.VarChar(150)
+  email        String   @unique @db.VarChar(191)
+  phone        String?  @db.VarChar(30)
+  passwordHash String   @map("password_hash") @db.VarChar(255)
+  role         UserRole @default(MEMBER)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  agentProfile               AgentProfile?
+  memberProfile              MemberProfile?
+  createdRankings            AgentRanking[]      @relation("RankingCreator")
+  adminWorkReports           AdminWorkReport[]
+  auditLogs                  AuditLog[]
+  verifiedRewardTransactions RewardTransaction[] @relation("RewardTransactionVerifier")
 
   @@map("users")
 }
@@ -93,18 +100,39 @@ model AgentProfile {
 }
 
 model MemberProfile {
-  id                     Int      @id @default(autoincrement())
-  userId                 Int      @unique @map("user_id")
-  referralCode           String   @unique @map("referral_code") @db.VarChar(32)
-  referredByCode         String?  @map("referred_by_code") @db.VarChar(32)
-  validReferralsCount    Int      @default(0) @map("valid_referrals_count")
-  validTransactionsCount Int      @default(0) @map("valid_transactions_count")
-  lotteryTickets         Int      @default(0) @map("lottery_tickets")
-  createdAt              DateTime @default(now()) @map("created_at")
+  id                     Int       @id @default(autoincrement())
+  userId                 Int       @unique @map("user_id")
+  referralCode           String    @unique @map("referral_code") @db.VarChar(32)
+  referredByCode         String?   @map("referred_by_code") @db.VarChar(32)
+  validReferralsCount    Int       @default(0) @map("valid_referrals_count")
+  validTransactionsCount Int       @default(0) @map("valid_transactions_count")
+  lotteryTickets         Int       @default(0) @map("lottery_tickets")
+  referralCountedAt      DateTime? @map("referral_counted_at")
+  createdAt              DateTime  @default(now()) @map("created_at")
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions RewardTransaction[]
 
   @@map("member_profiles")
+}
+
+model RewardTransaction {
+  id              Int                     @id @default(autoincrement())
+  memberProfileId Int                     @map("member_profile_id")
+  amount          Decimal                 @db.Decimal(18, 2)
+  description     String?                 @db.VarChar(500)
+  status          RewardTransactionStatus @default(PENDING)
+  validatedAt     DateTime?               @map("validated_at")
+  validatedById   Int?                    @map("validated_by_id")
+  createdAt       DateTime                @default(now()) @map("created_at")
+  updatedAt       DateTime                @updatedAt @map("updated_at")
+
+  member      MemberProfile @relation(fields: [memberProfileId], references: [id], onDelete: Restrict)
+  validatedBy User?         @relation("RewardTransactionVerifier", fields: [validatedById], references: [id], onDelete: Restrict)
+
+  @@index([memberProfileId, status])
+  @@index([createdAt])
+  @@map("reward_transactions")
 }
 
 model Project {

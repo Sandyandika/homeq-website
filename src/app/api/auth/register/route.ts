@@ -81,16 +81,6 @@ export async function POST(request: Request) {
         },
       });
 
-      if (validReferrerId) {
-        await tx.memberProfile.update({
-          where: { id: validReferrerId },
-          data: {
-            validReferralsCount: { increment: 1 },
-            lotteryTickets: { increment: 1 },
-          },
-        });
-      }
-
       return user;
     });
 

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyPassword } from "@/lib/password";
 import { attachSessionCookie, signSessionToken } from "@/lib/auth";
+import { getPostLoginPath } from "@/lib/role-access";
 
 export async function POST(request: Request) {
   try {
@@ -42,13 +43,6 @@ export async function POST(request: Request) {
       role: user.role,
     });
 
-    const redirectPath =
-      user.role === "ADMIN"
-        ? "/admin"
-        : user.role === "AGENT"
-          ? "/agent"
-          : "/rewards";
-
     const response = NextResponse.json({
       user: {
         id: user.id,
@@ -56,7 +50,7 @@ export async function POST(request: Request) {
         email: user.email,
         role: user.role,
       },
-      redirectTo: redirectPath,
+      redirectTo: getPostLoginPath(user.role),
     });
 
     return attachSessionCookie(response, token);

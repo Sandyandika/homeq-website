@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { SignJWT, jwtVerify } from "jose";
 import type { UserRole } from "@prisma/client";
+import { getRoleGuardStatus } from "@/lib/role-access";
 
 export const SESSION_COOKIE_NAME = "homeq_session";
 const SESSION_DURATION_SECONDS = 60 * 60 * 24 * 7; // 7 hari
@@ -111,6 +112,32 @@ export type RoleGuardResult =
   | { ok: true; user: SessionUser }
   | { ok: false; response: NextResponse };
 
+export function getRoleGuardResponse(
+  role: null,
+  allowedRoles: UserRole[]
+): NextResponse;
+export function getRoleGuardResponse(
+  role: UserRole,
+  allowedRoles: UserRole[]
+): NextResponse | null;
+export function getRoleGuardResponse(
+  role: UserRole | null,
+  allowedRoles: UserRole[]
+): NextResponse | null {
+  const status = getRoleGuardStatus(role, allowedRoles);
+  if (status === null) return null;
+
+  return NextResponse.json(
+    {
+      error:
+        status === 401
+          ? "Unauthorized: Silakan login terlebih dahulu."
+          : "Forbidden: Anda tidak memiliki hak akses untuk aksi ini.",
+    },
+    { status }
+  );
+}
+
 /**
  * Guard RBAC sisi server untuk API Route Handlers.
  * Mengembalikan 401 jika belum login, dan 403 Forbidden jika role tidak diizinkan.
@@ -122,20 +149,15 @@ export async function requireRole(
   if (!user) {
     return {
       ok: false,
-      response: NextResponse.json(
-        { error: "Unauthorized: Silakan login terlebih dahulu." },
-        { status: 401 }
-      ),
+      response: getRoleGuardResponse(null, allowedRoles),
     };
   }
 
-  if (!allowedRoles.includes(user.role)) {
+  const response = getRoleGuardResponse(user.role, allowedRoles);
+  if (response) {
     return {
       ok: false,
-      response: NextResponse.json(
-        { error: "Forbidden: Anda tidak memiliki hak akses untuk aksi ini." },
-        { status: 403 }
-      ),
+      response,
     };
   }
 

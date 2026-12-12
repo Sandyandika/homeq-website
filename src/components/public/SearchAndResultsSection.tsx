@@ -37,6 +37,7 @@ interface SearchAndResultsSectionProps {
   onSearch: () => void;
   projects: ProjectGroupCard[];
   loading: boolean;
+  error: string | null;
 }
 
 export function SearchAndResultsSection({
@@ -45,6 +46,7 @@ export function SearchAndResultsSection({
   onSearch,
   projects,
   loading,
+  error,
 }: SearchAndResultsSectionProps) {
   const isSale = filters.transactionType === "SALE";
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -175,17 +177,28 @@ export function SearchAndResultsSection({
 
             <div className="px-0 py-4 sm:px-5 sm:last:pr-0">
               <label className="mb-2 block text-xs font-semibold text-[#697993]">
-                {isSale ? "Budget maksimal" : "Sewa maksimal"}
+                Rentang budget
               </label>
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-2">
                 <span className="text-sm font-semibold text-[#697993]">Rp</span>
                 <input
                   type="number"
                   min={0}
+                  aria-label="Budget minimum"
+                  value={filters.minBudget}
+                  onChange={(e) => updateField("minBudget", e.target.value)}
+                  placeholder="Min"
+                  className="min-w-0 w-1/2 border-0 bg-transparent py-1 text-[15px] font-medium text-[#102b68] outline-none placeholder:font-normal placeholder:text-[#9aa7ba]"
+                />
+                <span className="text-sm text-[#697993]">–</span>
+                <input
+                  type="number"
+                  min={0}
+                  aria-label="Budget maksimum"
                   value={filters.maxBudget}
                   onChange={(e) => updateField("maxBudget", e.target.value)}
-                  placeholder={isSale ? "2.000.000.000" : "50.000.000"}
-                  className="min-w-0 flex-1 border-0 bg-transparent py-1 text-[15px] font-medium text-[#102b68] outline-none placeholder:font-normal placeholder:text-[#9aa7ba]"
+                  placeholder="Maks"
+                  className="min-w-0 w-1/2 border-0 bg-transparent py-1 text-[15px] font-medium text-[#102b68] outline-none placeholder:font-normal placeholder:text-[#9aa7ba]"
                 />
               </div>
             </div>
@@ -253,7 +266,17 @@ export function SearchAndResultsSection({
                     </label>
                     <select
                       value={filters.paymentMethod}
-                      onChange={(e) => updateField("paymentMethod", e.target.value)}
+                      onChange={(e) => {
+                        const paymentMethod = e.target.value;
+                        onChangeFilters({
+                          ...filters,
+                          paymentMethod,
+                          targetInstallment:
+                            paymentMethod === "" || paymentMethod === "KPR"
+                              ? filters.targetInstallment
+                              : "",
+                        });
+                      }}
                       className="w-full rounded-lg border border-[#c8d8f1] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#0878d7]"
                     >
                       <option value="">Semua Metode</option>
@@ -263,53 +286,67 @@ export function SearchAndResultsSection({
                     </select>
                   </div>
 
-                  <div>
-                    <label className="mb-1 block text-xs font-bold text-[#102b68]">
-                      Estimasi DP (%)
-                    </label>
-                    <select
-                      value={filters.dpPercent}
-                      onChange={(e) => updateField("dpPercent", e.target.value)}
-                      className="w-full rounded-lg border border-[#c8d8f1] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#0878d7]"
-                    >
-                      <option value="10">10%</option>
-                      <option value="20">20%</option>
-                      <option value="30">30%</option>
-                      <option value="40">40%</option>
-                    </select>
-                  </div>
+                  {filters.paymentMethod === "KPR" && (
+                    <div>
+                      <label className="mb-1 block text-xs font-bold text-[#102b68]">
+                        Estimasi DP (%)
+                      </label>
+                      <select
+                        value={filters.dpPercent}
+                        onChange={(e) =>
+                          updateField("dpPercent", e.target.value)
+                        }
+                        className="w-full rounded-lg border border-[#c8d8f1] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#0878d7]"
+                      >
+                        <option value="10">10%</option>
+                        <option value="20">20%</option>
+                        <option value="30">30%</option>
+                        <option value="40">40%</option>
+                      </select>
+                    </div>
+                  )}
 
-                  <div>
-                    <label className="mb-1 block text-xs font-bold text-[#102b68]">
-                      Target Cicilan / Bulan (Rp)
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      value={filters.targetInstallment}
-                      onChange={(e) =>
-                        updateField("targetInstallment", e.target.value)
-                      }
-                      placeholder="Opsional"
-                      className="w-full rounded-lg border border-[#c8d8f1] px-3 py-2.5 text-sm outline-none focus:border-[#0878d7]"
-                    />
-                  </div>
+                  {filters.paymentMethod === "KPR" && (
+                    <div>
+                      <label className="mb-1 block text-xs font-bold text-[#102b68]">
+                        Target Cicilan / Bulan (Rp)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={filters.targetInstallment}
+                        onChange={(e) =>
+                          updateField("targetInstallment", e.target.value)
+                        }
+                        placeholder="Opsional"
+                        className="w-full rounded-lg border border-[#c8d8f1] px-3 py-2.5 text-sm outline-none focus:border-[#0878d7]"
+                      />
+                      <p className="mt-1 text-[11px] leading-relaxed text-[#697993]">
+                        Estimasi anuitas memakai bunga fixed terendah dari
+                        program aktif, diasumsikan berlaku sepanjang tenor.
+                      </p>
+                    </div>
+                  )}
 
-                  <div>
-                    <label className="mb-1 block text-xs font-bold text-[#102b68]">
-                      Tenor (Tahun)
-                    </label>
-                    <select
-                      value={filters.tenorYears}
-                      onChange={(e) => updateField("tenorYears", e.target.value)}
-                      className="w-full rounded-lg border border-[#c8d8f1] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#0878d7]"
-                    >
-                      <option value="10">10 Tahun</option>
-                      <option value="15">15 Tahun</option>
-                      <option value="20">20 Tahun</option>
-                      <option value="25">25 Tahun</option>
-                    </select>
-                  </div>
+                  {filters.paymentMethod === "KPR" && (
+                    <div>
+                      <label className="mb-1 block text-xs font-bold text-[#102b68]">
+                        Tenor (Tahun)
+                      </label>
+                      <select
+                        value={filters.tenorYears}
+                        onChange={(e) =>
+                          updateField("tenorYears", e.target.value)
+                        }
+                        className="w-full rounded-lg border border-[#c8d8f1] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#0878d7]"
+                      >
+                        <option value="10">10 Tahun</option>
+                        <option value="15">15 Tahun</option>
+                        <option value="20">20 Tahun</option>
+                        <option value="25">25 Tahun</option>
+                      </select>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="max-w-xs">
@@ -335,6 +372,15 @@ export function SearchAndResultsSection({
             </div>
           )}
         </form>
+
+        {error && (
+          <div
+            role="alert"
+            className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+          >
+            {error}
+          </div>
+        )}
 
         {/* Hasil Pengelompokan Proyek (1 Kartu per Proyek) */}
         <div className="mt-10 border-t border-[#dbe4f1] pt-7">

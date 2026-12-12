@@ -1,6 +1,14 @@
 import { NextResponse } from "next/server";
 import { AdminListingStatus, AvailabilityStatus, Prisma, TransactionType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { matchesSaleAffordability } from "@/lib/property-search";
+import { groupListingsByProject } from "@/lib/project-listings";
+
+function parseOptionalNumber(value: string | null): number | null {
+  if (value === null || value.trim() === "") return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : Number.NaN;
+}
 
 export async function GET(request: Request) {
   try {
@@ -9,12 +17,66 @@ export async function GET(request: Request) {
     const transactionTypeParam = searchParams.get("transactionType");
     const location = (searchParams.get("location") || "").trim();
     const propertyCategory = (searchParams.get("propertyCategory") || "").trim();
-    const minBudget = Number(searchParams.get("minBudget") || "0");
-    const maxBudget = Number(searchParams.get("maxBudget") || "0");
+    const minBudget = parseOptionalNumber(searchParams.get("minBudget"));
+    const maxBudget = parseOptionalNumber(searchParams.get("maxBudget"));
     const paymentMethod = (searchParams.get("paymentMethod") || "").trim();
     const rentPeriod = searchParams.get("rentPeriod");
+    const downPaymentPercent = parseOptionalNumber(
+      searchParams.get("dpPercent")
+    );
+    const targetMonthlyPayment = parseOptionalNumber(
+      searchParams.get("targetInstallment")
+    );
+    const tenorYears = parseOptionalNumber(searchParams.get("tenorYears"));
     const isPromoOnly = searchParams.get("isPromo") === "true";
     const featuredOnly = searchParams.get("featured") === "true";
+
+    if (
+      [minBudget, maxBudget].some(
+        (value) => value !== null && (!Number.isFinite(value) || value < 0)
+      ) ||
+      (minBudget !== null &&
+        maxBudget !== null &&
+        minBudget > maxBudget) ||
+      (paymentMethod !== "" &&
+        !["KPR", "Cash", "Installment"].includes(paymentMethod)) ||
+      (downPaymentPercent !== null &&
+        (!Number.isFinite(downPaymentPercent) ||
+          downPaymentPercent <= 0 ||
+          downPaymentPercent > 99)) ||
+      (targetMonthlyPayment !== null &&
+        (!Number.isFinite(targetMonthlyPayment) ||
+          targetMonthlyPayment <= 0)) ||
+      (tenorYears !== null &&
+        (!Number.isInteger(tenorYears) || tenorYears <= 0 || tenorYears > 40)) ||
+      (transactionTypeParam !== null &&
+        transactionTypeParam !== TransactionType.SALE &&
+        transactionTypeParam !== TransactionType.RENT) ||
+      (rentPeriod !== null &&
+        rentPeriod !== "MONTHLY" &&
+        rentPeriod !== "YEARLY") ||
+      ((downPaymentPercent !== null || targetMonthlyPayment !== null) &&
+        transactionTypeParam !== TransactionType.SALE)
+    ) {
+      return NextResponse.json(
+        { error: "Filter pencarian tidak valid." },
+        { status: 400 }
+      );
+    }
+
+    if (
+      targetMonthlyPayment !== null &&
+      paymentMethod !== "" &&
+      paymentMethod !== "KPR"
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Target cicilan bulanan hanya dapat digunakan dengan metode KPR.",
+        },
+        { status: 400 }
+      );
+    }
 
     const where: Prisma.ListingWhereInput = {
       adminStatus: AdminListingStatus.PUBLISHED,
@@ -38,10 +100,17 @@ export async function GET(request: Request) {
       where.propertyCategory = propertyCategory;
     }
 
-    if (minBudget > 0 || maxBudget > 0) {
+    if (
+      (minBudget !== null && minBudget > 0) ||
+      (maxBudget !== null && maxBudget > 0)
+    ) {
       where.basePrice = {};
-      if (minBudget > 0) where.basePrice.gte = minBudget;
-      if (maxBudget > 0) where.basePrice.lte = maxBudget;
+      if (minBudget !== null && minBudget > 0) {
+        where.basePrice.gte = minBudget;
+      }
+      if (maxBudget !== null && maxBudget > 0) {
+        where.basePrice.lte = maxBudget;
+      }
     }
 
     if (rentPeriod === "MONTHLY" || rentPeriod === "YEARLY") {
@@ -74,43 +143,85 @@ export async function GET(request: Request) {
       ];
     }
 
-    const listings = await prisma.listing.findMany({
-      where,
-      include: {
-        project: true,
-        cluster: true,
-        agent: {
-          select: {
-            id: true,
-            fullName: true,
-            agentCode: true,
-            teamName: true,
-            whatsappNumber: true,
-            photoUrl: true,
+    const selectedTenor = tenorYears ?? 15;
+    const [listings, eligiblePrograms] = await Promise.all([
+      prisma.listing.findMany({
+        where,
+        include: {
+          project: true,
+          cluster: true,
+          agent: {
+            select: {
+              id: true,
+              fullName: true,
+              agentCode: true,
+              teamName: true,
+              whatsappNumber: true,
+              photoUrl: true,
+            },
+          },
+          photos: {
+            orderBy: { sortOrder: "asc" },
+            take: 1,
+          },
+          highlights: {
+            where: { isActive: true },
+            orderBy: { sortOrder: "asc" },
+            take: 1,
           },
         },
-        photos: {
-          orderBy: { sortOrder: "asc" },
-          take: 1,
+        orderBy: [{ isPromo: "desc" }, { updatedAt: "desc" }],
+      }),
+      targetMonthlyPayment !== null
+        ? prisma.bankKprProgram.findMany({
+            where: {
+              isActive: true,
+              minTenorYears: { lte: selectedTenor },
+              maxTenorYears: { gte: selectedTenor },
+            },
+            select: { fixedRatePercent: true },
+            orderBy: { fixedRatePercent: "asc" },
+            take: 1,
+          })
+        : Promise.resolve([]),
+    ]);
+
+    if (targetMonthlyPayment !== null && eligiblePrograms.length === 0) {
+      return NextResponse.json(
+        {
+          error:
+            "Tidak ada program KPR aktif yang mendukung tenor tersebut.",
         },
-        highlights: {
-          where: { isActive: true },
-          orderBy: { sortOrder: "asc" },
-          take: 1,
-        },
-      },
-      orderBy: [{ isPromo: "desc" }, { updatedAt: "desc" }],
-    });
+        { status: 422 }
+      );
+    }
 
     // Filter metode pembayaran di aplikasi (karena disimpan sebagai JSON array)
-    const filtered = paymentMethod
-      ? listings.filter((item) => {
-          const methods = Array.isArray(item.paymentMethods)
-            ? item.paymentMethods.map(String)
-            : [];
-          return methods.includes(paymentMethod);
-        })
-      : listings;
+    const selectedRate =
+      eligiblePrograms.length > 0
+        ? Number(eligiblePrograms[0].fixedRatePercent)
+        : null;
+    const filtered = listings.filter((item) => {
+      const methods = Array.isArray(item.paymentMethods)
+        ? item.paymentMethods.map(String)
+        : [];
+      if (paymentMethod && !methods.includes(paymentMethod)) return false;
+
+      if (transactionTypeParam !== TransactionType.SALE) return true;
+      if (downPaymentPercent === null && targetMonthlyPayment === null) {
+        return true;
+      }
+
+      return matchesSaleAffordability({
+        basePrice: Number(item.basePrice),
+        minDp: item.minDp === null ? null : Number(item.minDp),
+        paymentMethods: methods,
+        downPaymentPercent: downPaymentPercent ?? 20,
+        targetMonthlyPayment,
+        tenorYears: selectedTenor,
+        annualRatePercent: selectedRate,
+      });
+    });
 
     // Jika mode promo/featured list flat untuk widget, kembalikan juga flat items
     const flatListings = filtered.map((l) => ({
@@ -118,6 +229,7 @@ export async function GET(request: Request) {
       listingCode: l.listingCode,
       projectId: l.projectId,
       projectName: l.project.name,
+      developerName: l.project.developerName,
       location: l.project.location,
       clusterName: l.cluster?.name || null,
       titleType: l.titleType,
@@ -137,56 +249,8 @@ export async function GET(request: Request) {
       agent: l.agent,
     }));
 
-    // Pengelompokan hierarki Proyek -> Cluster -> Tipe (1 kartu per project_id)
-    const projectMap = new Map<
-      number,
-      {
-        projectId: number;
-        projectName: string;
-        developerName: string | null;
-        location: string;
-        minPrice: number;
-        maxPrice: number;
-        unitCount: number;
-        clusters: string[];
-        hasPromo: boolean;
-        coverPhoto: string | null;
-        representative: (typeof flatListings)[number];
-      }
-    >();
-
-    for (const item of flatListings) {
-      const existing = projectMap.get(item.projectId);
-      if (!existing) {
-        projectMap.set(item.projectId, {
-          projectId: item.projectId,
-          projectName: item.projectName,
-          developerName: null,
-          location: item.location,
-          minPrice: item.basePrice,
-          maxPrice: item.basePrice,
-          unitCount: 1,
-          clusters: item.clusterName ? [item.clusterName] : [],
-          hasPromo: item.isPromo,
-          coverPhoto: item.coverPhoto,
-          representative: item,
-        });
-      } else {
-        existing.unitCount += 1;
-        existing.minPrice = Math.min(existing.minPrice, item.basePrice);
-        existing.maxPrice = Math.max(existing.maxPrice, item.basePrice);
-        if (item.isPromo) existing.hasPromo = true;
-        if (!existing.coverPhoto && item.coverPhoto) {
-          existing.coverPhoto = item.coverPhoto;
-        }
-        if (item.clusterName && !existing.clusters.includes(item.clusterName)) {
-          existing.clusters.push(item.clusterName);
-        }
-      }
-    }
-
     return NextResponse.json({
-      projects: Array.from(projectMap.values()),
+      projects: groupListingsByProject(flatListings),
       listings: flatListings,
     });
   } catch (error) {

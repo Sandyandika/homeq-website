@@ -12,12 +12,21 @@ import {
   Users,
 } from 'lucide-react';
 import { exportAgentRankingPpt } from '@/lib/pptExport';
+import { getRankingCategorySeries } from '@/lib/rankings';
 
 type RankingCategory =
   | 'BEST_LISTING'
   | 'BEST_UNIT'
   | 'BEST_ACHIEVEMENT'
   | 'BEST_SELLING';
+
+function formatRankingMetric(category: RankingCategory, value: number): string {
+  const formatted = value.toLocaleString('id-ID');
+  if (category === 'BEST_ACHIEVEMENT' || category === 'BEST_SELLING') {
+    return `Rp ${formatted}`;
+  }
+  return `${formatted} ${category === 'BEST_LISTING' ? 'listing' : 'unit'}`;
+}
 
 interface AgentProfileItem {
   id: number;
@@ -261,15 +270,9 @@ export default function RankingManager() {
       periodLabel: label,
       leaderboards,
       comparison,
+      chartSeries,
     });
   };
-
-  const maxChartVal = Math.max(
-    1,
-    ...chartSeries.map(
-      (b) => b.BEST_LISTING + b.BEST_UNIT + b.BEST_ACHIEVEMENT + b.BEST_SELLING,
-    ),
-  );
 
   return (
     <div className="space-y-4">
@@ -364,40 +367,58 @@ export default function RankingManager() {
                   </span>
                 </div>
                 <div className="mt-2 text-2xl font-black text-[#082c78]">
-                  {c.current.toLocaleString('id-ID')}
+                  {formatRankingMetric(c.category, c.current)}
                 </div>
                 <div className="text-[11px] text-slate-500">
-                  Periode sebelumnya: {c.previous.toLocaleString('id-ID')}
+                  Periode sebelumnya: {formatRankingMetric(c.category, c.previous)}
                 </div>
               </div>
             ))}
           </div>
 
-          {/* Historical Chart */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <h3 className="text-sm font-extrabold text-[#082c78]">
-              Tren Historis Peringkat Agent ({period === 'day' ? '7 Hari' : period === 'month' ? '12 Bulan' : '5 Tahun'})
-            </h3>
-            <div className="mt-4 flex h-44 items-end gap-2 overflow-x-auto pb-1">
-              {chartSeries.map((b) => {
-                const total =
-                  b.BEST_LISTING + b.BEST_UNIT + b.BEST_ACHIEVEMENT + b.BEST_SELLING;
-                const heightPct = Math.round((total / maxChartVal) * 100);
-                return (
-                  <div key={b.key} className="flex min-w-[44px] flex-1 flex-col items-center gap-1">
-                    <span className="text-[10px] font-bold text-slate-600">{total}</span>
-                    <div className="flex h-32 w-full items-end justify-center rounded-lg bg-slate-50 p-1">
-                      <div
-                        style={{ height: `${Math.max(4, heightPct)}%` }}
-                        className="w-full rounded-md bg-gradient-to-t from-[#082c78] to-[#126bff]"
-                        title={`${b.label}: ${total}`}
-                      />
-                    </div>
-                    <span className="text-[10px] font-semibold text-slate-500">{b.label}</span>
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {(
+              ['BEST_LISTING', 'BEST_UNIT', 'BEST_ACHIEVEMENT', 'BEST_SELLING'] as RankingCategory[]
+            ).map((category) => {
+              const series = getRankingCategorySeries(chartSeries, category);
+              const maxValue = Math.max(1, ...series.map((bucket) => bucket.value));
+              return (
+                <section
+                  key={category}
+                  aria-label={`Tren historis ${CATEGORY_META[category].title}`}
+                  className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+                >
+                  <h3 className="text-sm font-extrabold text-[#082c78]">
+                    Tren Historis {CATEGORY_META[category].title} ({category === 'BEST_ACHIEVEMENT' || category === 'BEST_SELLING' ? 'Rp' : category === 'BEST_LISTING' ? 'listing' : 'unit'})
+                  </h3>
+                  <div className="mt-4 flex h-44 items-end gap-2 overflow-x-auto pb-1">
+                    {series.map((bucket) => {
+                      const heightPct = Math.round((bucket.value / maxValue) * 100);
+                      return (
+                        <div
+                          key={bucket.key}
+                          className="flex min-w-[44px] flex-1 flex-col items-center gap-1"
+                        >
+                          <span className="text-[10px] font-bold text-slate-600">
+                            {formatRankingMetric(category, bucket.value)}
+                          </span>
+                          <div className="flex h-32 w-full items-end justify-center rounded-lg bg-slate-50 p-1">
+                            <div
+                              style={{ height: `${Math.max(4, heightPct)}%` }}
+                              className={`w-full rounded-md ${CATEGORY_META[category].barColor}`}
+                              title={`${bucket.label}: ${bucket.value.toLocaleString('id-ID')}`}
+                            />
+                          </div>
+                          <span className="text-[10px] font-semibold text-slate-500">
+                            {bucket.label}
+                          </span>
+                        </div>
+                      );
+                    })}
                   </div>
-                );
-              })}
-            </div>
+                </section>
+              );
+            })}
           </div>
 
           {/* 4 Separate Leaderboards */}
@@ -438,7 +459,7 @@ export default function RankingManager() {
                           </div>
                         </div>
                         <div className="text-right font-extrabold text-[#126bff]">
-                          {entry.totalValue.toLocaleString('id-ID')}
+                          {formatRankingMetric(cat, entry.totalValue)}
                         </div>
                       </div>
                     ))

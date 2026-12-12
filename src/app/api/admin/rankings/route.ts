@@ -3,13 +3,10 @@ import { RankingCategory } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { requireRole } from '@/lib/auth';
 import { recordAuditLog } from '@/lib/audit';
-
-const CATEGORIES: RankingCategory[] = [
-  'BEST_LISTING',
-  'BEST_UNIT',
-  'BEST_ACHIEVEMENT',
-  'BEST_SELLING',
-];
+import {
+  buildRankingLeaderboards,
+  RANKING_CATEGORIES,
+} from '@/lib/rankings';
 
 function getClientIp(req: NextRequest): string | null {
   return req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || null;
@@ -91,54 +88,7 @@ export async function GET(req: NextRequest) {
     }));
 
     // Leaderboard strictly separated per 4 categories
-    const leaderboards: Record<
-      RankingCategory,
-      {
-        agentId: number;
-        agentCode: string;
-        fullName: string;
-        teamName: string;
-        photoUrl: string | null;
-        totalValue: number;
-        entriesCount: number;
-      }[]
-    > = {
-      BEST_LISTING: [],
-      BEST_UNIT: [],
-      BEST_ACHIEVEMENT: [],
-      BEST_SELLING: [],
-    };
-
-    for (const cat of CATEGORIES) {
-      const map = new Map<
-        number,
-        {
-          agentId: number;
-          agentCode: string;
-          fullName: string;
-          teamName: string;
-          photoUrl: string | null;
-          totalValue: number;
-          entriesCount: number;
-        }
-      >();
-      for (const r of serialized) {
-        if (r.category !== cat) continue;
-        const curr = map.get(r.agentId) || {
-          agentId: r.agentId,
-          agentCode: r.agent.agentCode,
-          fullName: r.agent.fullName,
-          teamName: r.agent.teamName,
-          photoUrl: r.agent.photoUrl,
-          totalValue: 0,
-          entriesCount: 0,
-        };
-        curr.totalValue += r.metricValue;
-        curr.entriesCount += 1;
-        map.set(r.agentId, curr);
-      }
-      leaderboards[cat] = Array.from(map.values()).sort((a, b) => b.totalValue - a.totalValue);
-    }
+    const leaderboards = buildRankingLeaderboards(serialized);
 
     // Historical chart buckets & period-over-period comparison
     const buckets = buildBuckets(period);
@@ -169,7 +119,7 @@ export async function GET(req: NextRequest) {
     const latestBucket = chartSeries[chartSeries.length - 1];
     const prevBucket = chartSeries[chartSeries.length - 2];
 
-    const comparison = CATEGORIES.map((cat) => {
+    const comparison = RANKING_CATEGORIES.map((cat) => {
       const current = latestBucket ? latestBucket[cat] : 0;
       const previous = prevBucket ? prevBucket[cat] : 0;
       const deltaPercent =
@@ -211,7 +161,7 @@ export async function POST(req: NextRequest) {
     if (
       !Number.isInteger(agentId) ||
       agentId <= 0 ||
-      !CATEGORIES.includes(category) ||
+      !RANKING_CATEGORIES.includes(category) ||
       !Number.isFinite(metricValue) ||
       metricValue < 0 ||
       !periodLabel ||

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireRole } from '@/lib/auth';
+import { buildTopProperties } from '@/lib/website-insights';
 
 export async function GET(req: NextRequest) {
   const guard = await requireRole(['ADMIN']);
@@ -45,7 +46,6 @@ export async function GET(req: NextRequest) {
     let whatsappClicks = 0;
     let searchFilters = 0;
 
-    const projectMap = new Map<string, { name: string; views: number; waClicks: number }>();
     const dailyMap = new Map<string, { date: string; views: number; waClicks: number; kpr: number }>();
 
     for (const ev of events) {
@@ -66,13 +66,6 @@ export async function GET(req: NextRequest) {
       }
       dailyMap.set(dateKey, dayRow);
 
-      if (ev.listing?.project?.name) {
-        const pName = ev.listing.project.name;
-        const pRow = projectMap.get(pName) || { name: pName, views: 0, waClicks: 0 };
-        if (ev.eventType === 'LISTING_VIEW') pRow.views += 1;
-        if (ev.eventType === 'WHATSAPP_CLICK') pRow.waClicks += 1;
-        projectMap.set(pName, pRow);
-      }
     }
 
     const bankMap = new Map<
@@ -97,9 +90,7 @@ export async function GET(req: NextRequest) {
       bankMap.set(sim.bankProgramId, bRow);
     }
 
-    const topProjects = Array.from(projectMap.values())
-      .sort((a, b) => b.views + b.waClicks - (a.views + a.waClicks))
-      .slice(0, 10);
+    const topProperties = buildTopProperties(events);
 
     const topBanks = Array.from(bankMap.values())
       .sort((a, b) => b.simulations - a.simulations)
@@ -120,7 +111,7 @@ export async function GET(req: NextRequest) {
         leadsWithConsent,
         publishedListingsCount,
       },
-      topProjects,
+      topProperties,
       topBanks,
       dailyTrend,
       recentLeads: simulations

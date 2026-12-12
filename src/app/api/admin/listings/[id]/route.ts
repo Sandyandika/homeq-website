@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { requireRole } from '@/lib/auth';
 import { recordAuditLog } from '@/lib/audit';
 import { isValidWhatsappNumber, normalizeEntityName } from '@/lib/normalize';
+import { canTransitionListingStatus } from '@/lib/listing-status';
 
 function getClientIp(req: NextRequest): string | null {
   return req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || null;
@@ -14,13 +15,6 @@ function toNumber(val: unknown): number | null {
   const n = Number(val);
   return Number.isFinite(n) ? n : null;
 }
-
-const ALLOWED_TRANSITIONS: Record<AdminListingStatus, AdminListingStatus[]> = {
-  DRAFT: ['DRAFT', 'APPROVED', 'ARCHIVED'],
-  APPROVED: ['APPROVED', 'PUBLISHED', 'DRAFT', 'ARCHIVED'],
-  PUBLISHED: ['PUBLISHED', 'ARCHIVED'],
-  ARCHIVED: ['ARCHIVED', 'DRAFT'],
-};
 
 export async function PATCH(
   req: NextRequest,
@@ -51,13 +45,22 @@ export async function PATCH(
 
     const body = await req.json();
 
+    const listingStatuses: AdminListingStatus[] = [
+      'DRAFT',
+      'APPROVED',
+      'PUBLISHED',
+      'ARCHIVED',
+    ];
+    if (body.adminStatus !== undefined && !listingStatuses.includes(body.adminStatus)) {
+      return NextResponse.json({ error: 'Status listing tidak valid.' }, { status: 400 });
+    }
+
     const targetStatus: AdminListingStatus =
-      body.adminStatus &&
-      ['DRAFT', 'APPROVED', 'PUBLISHED', 'ARCHIVED'].includes(body.adminStatus)
+      body.adminStatus !== undefined
         ? body.adminStatus
         : existing.adminStatus;
 
-    if (!ALLOWED_TRANSITIONS[existing.adminStatus].includes(targetStatus)) {
+    if (!canTransitionListingStatus(existing.adminStatus, targetStatus)) {
       return NextResponse.json(
         {
           error: `Transisi status dari ${existing.adminStatus} ke ${targetStatus} tidak diizinkan (alur wajib: DRAFT -> APPROVED -> PUBLISHED -> ARCHIVED).`,

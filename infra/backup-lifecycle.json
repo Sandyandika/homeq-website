@@ -1,0 +1,14 @@
+{
+  "Rules": [
+    {
+      "ID": "homeq-database-backups-30-days",
+      "Status": "Enabled",
+      "Filter": {
+        "Prefix": "homeq/daily/"
+      },
+      "Expiration": {
+        "Days": 30
+      }
+    }
+  ]
+}

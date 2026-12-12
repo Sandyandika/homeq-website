@@ -91,7 +91,9 @@ export default async function HomePage() {
     }));
 
     const projectMap = new Map<number, ProjectGroupCard>();
-    for (const item of flatListings) {
+    for (const item of flatListings.filter(
+      (listing) => listing.transactionType === "SALE"
+    )) {
       const existing = projectMap.get(item.projectId);
       if (!existing) {
         projectMap.set(item.projectId, {

@@ -8,6 +8,19 @@ const CATEGORY_LABELS: Record<string, string> = {
   BEST_ACHIEVEMENT: 'Best Achievement',
   BEST_SELLING: 'Best Selling',
 };
+const RANKING_CATEGORIES = [
+  'BEST_LISTING',
+  'BEST_UNIT',
+  'BEST_ACHIEVEMENT',
+  'BEST_SELLING',
+] as const;
+
+function formatRankingMetric(category: string, value: number): string {
+  const formatted = value.toLocaleString('id-ID');
+  return category === 'BEST_ACHIEVEMENT' || category === 'BEST_SELLING'
+    ? `Rp ${formatted}`
+    : `${formatted} ${category === 'BEST_LISTING' ? 'listing' : 'unit'}`;
+}
 
 export async function POST(req: NextRequest) {
   const guard = await requireRole(['ADMIN']);
@@ -38,6 +51,14 @@ export async function POST(req: NextRequest) {
         current: number;
         previous: number;
         deltaPercent: number;
+      }[];
+      const chartSeries = (Array.isArray(body.chartSeries) ? body.chartSeries : []) as {
+        key: string;
+        label: string;
+        BEST_LISTING: number;
+        BEST_UNIT: number;
+        BEST_ACHIEVEMENT: number;
+        BEST_SELLING: number;
       }[];
 
       const cover = pptx.addSlide();
@@ -94,7 +115,7 @@ export async function POST(req: NextRequest) {
         fontSize: 13,
       });
 
-      for (const catKey of ['BEST_LISTING', 'BEST_UNIT', 'BEST_ACHIEVEMENT', 'BEST_SELLING']) {
+      for (const catKey of RANKING_CATEGORIES) {
         const slide = pptx.addSlide();
         slide.addText(`Peringkat Kategori: ${CATEGORY_LABELS[catKey]}`, {
           x: 0.6,
@@ -105,6 +126,33 @@ export async function POST(req: NextRequest) {
           color: '082C78',
         });
 
+        slide.addChart(
+          'line',
+          [
+            {
+              name: CATEGORY_LABELS[catKey],
+              labels: chartSeries.map((bucket) => bucket.label),
+              values: chartSeries.map((bucket) => {
+                const value = Number(bucket[catKey as keyof typeof bucket]);
+                return Number.isFinite(value) ? value : 0;
+              }),
+            },
+          ],
+          {
+            x: 0.6,
+            y: 1.0,
+            w: 12.0,
+            h: 2.4,
+            chartColors: ['126BFF'],
+            showLegend: false,
+            showTitle: false,
+            showValue: false,
+            catAxisLabelFontSize: 9,
+            valAxisLabelFontSize: 9,
+            showValAxisTitle: false,
+          },
+        );
+
         const list = (leaderboards[catKey] || []).slice(0, 10);
         const rows = [
           [
@@ -112,7 +160,7 @@ export async function POST(req: NextRequest) {
             { text: 'Kode', options: { bold: true, fill: { color: '126BFF' }, color: 'FFFFFF' } },
             { text: 'Nama Agent', options: { bold: true, fill: { color: '126BFF' }, color: 'FFFFFF' } },
             { text: 'Tim', options: { bold: true, fill: { color: '126BFF' }, color: 'FFFFFF' } },
-            { text: 'Total Skor', options: { bold: true, fill: { color: '126BFF' }, color: 'FFFFFF' } },
+            { text: 'Nilai Pencapaian', options: { bold: true, fill: { color: '126BFF' }, color: 'FFFFFF' } },
           ],
           ...(list.length > 0
             ? list.map((item, idx) => [
@@ -120,13 +168,13 @@ export async function POST(req: NextRequest) {
                 { text: item.agentCode },
                 { text: item.fullName },
                 { text: item.teamName },
-                { text: item.totalValue.toLocaleString('id-ID') },
+                { text: formatRankingMetric(catKey, item.totalValue) },
               ])
             : [[{ text: '-' }, { text: '-' }, { text: 'Belum ada data' }, { text: '-' }, { text: '0' }]]),
         ];
         slide.addTable(rows, {
           x: 0.6,
-          y: 1.15,
+          y: 3.65,
           w: 12.0,
           border: { pt: 1, color: 'E2E8F0' },
           fontSize: 12,
@@ -136,10 +184,17 @@ export async function POST(req: NextRequest) {
       pptx.title = 'Laporan Insight Website & KPR HomeQ';
       const periodLabel = String(body.periodLabel || '30 Hari Terakhir');
       const kpis = (body.kpis || []) as { label: string; value: string }[];
-      const topProjects = (body.topProjects || []) as {
+      const topProperties = (body.topProperties || []) as {
         name: string;
+        projectName: string;
         views: number;
         waClicks: number;
+      }[];
+      const dailyTrend = (Array.isArray(body.dailyTrend) ? body.dailyTrend : []) as {
+        date: string;
+        views: number;
+        waClicks: number;
+        kpr: number;
       }[];
       const topBanks = (body.topBanks || []) as {
         bankName: string;
@@ -173,6 +228,73 @@ export async function POST(req: NextRequest) {
         color: 'CBD5E1',
       });
 
+      const trendSlide = pptx.addSlide();
+      trendSlide.addText('Tren Trafik Website & Simulasi KPR', {
+        x: 0.6,
+        y: 0.4,
+        w: 12,
+        fontSize: 20,
+        bold: true,
+        color: '082C78',
+      });
+      trendSlide.addChart(
+        'line',
+        [
+          { name: 'Views', labels: dailyTrend.map((row) => row.date), values: dailyTrend.map((row) => row.views) },
+          { name: 'Klik WhatsApp', labels: dailyTrend.map((row) => row.date), values: dailyTrend.map((row) => row.waClicks) },
+          { name: 'Simulasi KPR', labels: dailyTrend.map((row) => row.date), values: dailyTrend.map((row) => row.kpr) },
+        ],
+        {
+          x: 0.6,
+          y: 1.0,
+          w: 12.0,
+          h: 5.7,
+          chartColors: ['126BFF', '10B981', 'F59E0B'],
+          showLegend: true,
+          showTitle: false,
+          showValue: false,
+          catAxisLabelFontSize: 9,
+          valAxisLabelFontSize: 9,
+        },
+      );
+
+      for (const metric of ['views', 'waClicks'] as const) {
+        const propertySlide = pptx.addSlide();
+        const title = metric === 'views' ? 'Properti Paling Banyak Dilihat' : 'Klik WhatsApp per Properti';
+        propertySlide.addText(title, {
+          x: 0.6,
+          y: 0.4,
+          w: 12,
+          fontSize: 20,
+          bold: true,
+          color: '082C78',
+        });
+        propertySlide.addChart(
+          'bar',
+          [
+            {
+              name: metric === 'views' ? 'Views' : 'Klik WhatsApp',
+              labels: topProperties.map((property) => property.name),
+              values: topProperties.map((property) => property[metric]),
+            },
+          ],
+          {
+            x: 0.6,
+            y: 1.0,
+            w: 12.0,
+            h: 5.8,
+            catAxisLabelFontSize: 9,
+            valAxisLabelFontSize: 9,
+            chartColors: [metric === 'views' ? '126BFF' : '10B981'],
+            showLegend: false,
+            showTitle: false,
+            showValue: true,
+            catAxisLabelRotate: -30,
+            barDir: 'bar',
+          },
+        );
+      }
+
       const kpiSlide = pptx.addSlide();
       kpiSlide.addText('Ringkasan KPI Website & KPR', {
         x: 0.6,
@@ -194,7 +316,7 @@ export async function POST(req: NextRequest) {
       );
 
       const detailSlide = pptx.addSlide();
-      detailSlide.addText('Top Proyek & Simulasi Bank KPR', {
+      detailSlide.addText('Properti Terpopuler & Simulasi Bank KPR', {
         x: 0.6,
         y: 0.4,
         w: 12,
@@ -205,12 +327,14 @@ export async function POST(req: NextRequest) {
       detailSlide.addTable(
         [
           [
+            { text: 'Properti', options: { bold: true, fill: { color: '126BFF' }, color: 'FFFFFF' } },
             { text: 'Proyek', options: { bold: true, fill: { color: '126BFF' }, color: 'FFFFFF' } },
             { text: 'Views', options: { bold: true, fill: { color: '126BFF' }, color: 'FFFFFF' } },
             { text: 'Klik WA', options: { bold: true, fill: { color: '126BFF' }, color: 'FFFFFF' } },
           ],
-          ...topProjects.map((p) => [
+          ...topProperties.map((p) => [
             { text: p.name },
+            { text: p.projectName },
             { text: String(p.views) },
             { text: String(p.waClicks) },
           ]),

@@ -38,6 +38,7 @@ export function HomePortalClient({
   const [projects, setProjects] = useState<ProjectGroupCard[]>(initialProjects);
   const [allListings] = useState<PublicListingFlat[]>(initialListings);
   const [loading, setLoading] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
 
   const [filters, setFilters] = useState<SearchFiltersState>({
     q: "",
@@ -65,6 +66,7 @@ export function HomePortalClient({
   const runSearch = useCallback(async (overrideFilters?: SearchFiltersState) => {
     const active = overrideFilters || filters;
     setLoading(true);
+    setSearchError(null);
     try {
       const params = new URLSearchParams();
       if (active.q) params.set("q", active.q);
@@ -73,17 +75,30 @@ export function HomePortalClient({
       if (active.propertyCategory) {
         params.set("propertyCategory", active.propertyCategory);
       }
+      if (active.minBudget) params.set("minBudget", active.minBudget);
       if (active.maxBudget) params.set("maxBudget", active.maxBudget);
       if (active.paymentMethod) {
         params.set("paymentMethod", active.paymentMethod);
       }
       if (active.rentPeriod) params.set("rentPeriod", active.rentPeriod);
+      if (active.transactionType === "SALE" && active.paymentMethod === "KPR") {
+        params.set("dpPercent", active.dpPercent);
+      }
+      if (
+        active.transactionType === "SALE" &&
+        active.paymentMethod === "KPR" &&
+        active.targetInstallment
+      ) {
+        params.set("targetInstallment", active.targetInstallment);
+        params.set("tenorYears", active.tenorYears);
+      }
 
       const res = await fetch(`/api/public/properties?${params.toString()}`);
-      if (res.ok) {
-        const data = await res.json();
-        setProjects(data.projects || []);
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Gagal memuat daftar properti.");
       }
+      setProjects(data.projects || []);
 
       fetch("/api/public/events", {
         method: "POST",
@@ -93,6 +108,12 @@ export function HomePortalClient({
           metadata: { transactionType: active.transactionType, q: active.q },
         }),
       }).catch(() => {});
+    } catch (error) {
+      setSearchError(
+        error instanceof Error
+          ? error.message
+          : "Gagal memuat daftar properti."
+      );
     } finally {
       setLoading(false);
     }
@@ -171,6 +192,7 @@ export function HomePortalClient({
           onSearch={() => runSearch()}
           projects={projects}
           loading={loading}
+          error={searchError}
         />
       </main>
 

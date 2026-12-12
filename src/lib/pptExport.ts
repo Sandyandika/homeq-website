@@ -15,6 +15,15 @@ export interface RankingComparisonItem {
   deltaPercent: number;
 }
 
+export interface RankingChartBucket {
+  key: string;
+  label: string;
+  BEST_LISTING: number;
+  BEST_UNIT: number;
+  BEST_ACHIEVEMENT: number;
+  BEST_SELLING: number;
+}
+
 async function downloadPptFromApi(payload: Record<string, unknown>, fallbackName: string) {
   const res = await fetch('/api/admin/export-ppt', {
     method: 'POST',
@@ -39,6 +48,7 @@ export async function exportAgentRankingPpt(params: {
   periodLabel: string;
   leaderboards: Record<string, RankingLeaderboardEntry[]>;
   comparison: RankingComparisonItem[];
+  chartSeries: RankingChartBucket[];
 }): Promise<void> {
   await downloadPptFromApi(
     { type: 'ranking', ...params },
@@ -49,7 +59,14 @@ export async function exportAgentRankingPpt(params: {
 export async function exportWebsiteInsightPpt(params: {
   periodLabel: string;
   kpis: { label: string; value: string }[];
-  topProjects: { name: string; views: number; waClicks: number }[];
+  dailyTrend: { date: string; views: number; waClicks: number; kpr: number }[];
+  topProperties: {
+    listingId: number;
+    name: string;
+    projectName: string;
+    views: number;
+    waClicks: number;
+  }[];
   topBanks: { bankName: string; programName: string; simulations: number }[];
 }): Promise<void> {
   await downloadPptFromApi(

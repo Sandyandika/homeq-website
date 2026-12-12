@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { AdminListingStatus, AvailabilityStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { getUniqueProjectClusterNames } from "@/lib/project-listings";
 
 export async function GET(
   _request: Request,
@@ -57,12 +58,10 @@ export async function GET(
     }
 
     // Bangun daftar cluster unik yang benar-benar memiliki listing aktif
-    const clusterNames = Array.from(
-      new Set(
-        project.listings
-          .map((l) => l.cluster?.name)
-          .filter((n): n is string => Boolean(n))
-      )
+    const clusterNames = getUniqueProjectClusterNames(
+      project.listings.map((listing) => ({
+        clusterName: listing.cluster?.name || null,
+      }))
     );
 
     return NextResponse.json({

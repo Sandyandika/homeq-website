@@ -16,7 +16,13 @@ interface InsightData {
     leadsWithConsent: number;
     publishedListingsCount: number;
   };
-  topProjects: { name: string; views: number; waClicks: number }[];
+  topProperties: {
+    listingId: number;
+    name: string;
+    projectName: string;
+    views: number;
+    waClicks: number;
+  }[];
   topBanks: { bankName: string; programName: string; simulations: number }[];
   dailyTrend: { date: string; views: number; waClicks: number; kpr: number }[];
   recentLeads: {
@@ -62,7 +68,8 @@ export default function InsightManager() {
         { label: 'Lead KPR (Consent)', value: String(data.summary.leadsWithConsent) },
         { label: 'Listing Published Aktif', value: String(data.summary.publishedListingsCount) },
       ],
-      topProjects: data.topProjects,
+      dailyTrend: data.dailyTrend,
+      topProperties: data.topProperties,
       topBanks: data.topBanks,
     });
   };
@@ -183,17 +190,20 @@ export default function InsightManager() {
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <h3 className="mb-3 text-sm font-extrabold text-[#082c78]">Top Proyek</h3>
-              {data.topProjects.length === 0 ? (
-                <p className="text-xs text-slate-400">Belum ada interaksi proyek.</p>
+              <h3 className="mb-3 text-sm font-extrabold text-[#082c78]">Properti Paling Banyak Dilihat</h3>
+              {data.topProperties.length === 0 ? (
+                <p className="text-xs text-slate-400">Belum ada interaksi properti.</p>
               ) : (
                 <div className="space-y-2 text-xs">
-                  {data.topProjects.map((p) => (
+                  {data.topProperties.map((p) => (
                     <div
-                      key={p.name}
+                      key={p.listingId}
                       className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2"
                     >
-                      <span className="font-bold text-slate-800">{p.name}</span>
+                      <span>
+                        <strong className="block text-slate-800">{p.name}</strong>
+                        <span className="text-slate-500">{p.projectName}</span>
+                      </span>
                       <span className="text-slate-600">
                         {p.views} views &bull; <strong className="text-emerald-700">{p.waClicks} WA</strong>
                       </span>
