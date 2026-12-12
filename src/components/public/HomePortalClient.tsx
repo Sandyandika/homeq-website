@@ -1,0 +1,185 @@
+"use client";
+
+import { useEffect, useState, useCallback } from "react";
+import type { SessionUser } from "@/lib/auth";
+import { PublicHeader, type PublicToolTab } from "./PublicHeader";
+import { HeroSection } from "./HeroSection";
+import { HotDealsTicker } from "./HotDealsTicker";
+import {
+  SearchAndResultsSection,
+  type ProjectGroupCard,
+  type SearchFiltersState,
+} from "./SearchAndResultsSection";
+import {
+  ToolPanelsSection,
+  type BankProgramItem,
+  type MarketingAgentItem,
+  type PublicListingFlat,
+} from "./ToolPanelsSection";
+import { ComplaintAndFooter } from "./ComplaintAndFooter";
+import { ReferralPopup } from "./ReferralPopup";
+
+interface HomePortalClientProps {
+  user: SessionUser | null;
+  initialProjects: ProjectGroupCard[];
+  initialListings: PublicListingFlat[];
+  bankPrograms: BankProgramItem[];
+  agents: MarketingAgentItem[];
+}
+
+export function HomePortalClient({
+  user,
+  initialProjects,
+  initialListings,
+  bankPrograms,
+  agents,
+}: HomePortalClientProps) {
+  const [activeTool, setActiveTool] = useState<PublicToolTab>("none");
+  const [projects, setProjects] = useState<ProjectGroupCard[]>(initialProjects);
+  const [allListings] = useState<PublicListingFlat[]>(initialListings);
+  const [loading, setLoading] = useState(false);
+
+  const [filters, setFilters] = useState<SearchFiltersState>({
+    q: "",
+    transactionType: "SALE",
+    location: "",
+    propertyCategory: "",
+    minBudget: "",
+    maxBudget: "",
+    paymentMethod: "",
+    dpPercent: "20",
+    targetInstallment: "",
+    tenorYears: "15",
+    rentPeriod: "",
+  });
+
+  // Catat PAGE_VIEW sekali saat halaman dimuat
+  useEffect(() => {
+    fetch("/api/public/events", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ eventType: "PAGE_VIEW" }),
+    }).catch(() => {});
+  }, []);
+
+  const runSearch = useCallback(async (overrideFilters?: SearchFiltersState) => {
+    const active = overrideFilters || filters;
+    setLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (active.q) params.set("q", active.q);
+      params.set("transactionType", active.transactionType);
+      if (active.location) params.set("location", active.location);
+      if (active.propertyCategory) {
+        params.set("propertyCategory", active.propertyCategory);
+      }
+      if (active.maxBudget) params.set("maxBudget", active.maxBudget);
+      if (active.paymentMethod) {
+        params.set("paymentMethod", active.paymentMethod);
+      }
+      if (active.rentPeriod) params.set("rentPeriod", active.rentPeriod);
+
+      const res = await fetch(`/api/public/properties?${params.toString()}`);
+      if (res.ok) {
+        const data = await res.json();
+        setProjects(data.projects || []);
+      }
+
+      fetch("/api/public/events", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          eventType: "SEARCH_FILTER",
+          metadata: { transactionType: active.transactionType, q: active.q },
+        }),
+      }).catch(() => {});
+    } finally {
+      setLoading(false);
+    }
+  }, [filters]);
+
+  function handleQuickSearch(keyword: string) {
+    const next = { ...filters, q: keyword };
+    setFilters(next);
+    runSearch(next);
+    document.getElementById("search")?.scrollIntoView({ behavior: "smooth" });
+  }
+
+  const selectToolAndScroll = useCallback((tab: PublicToolTab) => {
+    setActiveTool(tab);
+    if (tab === "none") {
+      setTimeout(() => {
+        document.getElementById("search")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 40);
+      return;
+    }
+    setTimeout(() => {
+      document.getElementById("tool-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 60);
+  }, []);
+
+  // Buka panel dari query ?tool=... jika navigasi dari halaman detail/rewards
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const toolParam = params.get("tool") as PublicToolTab | null;
+    if (
+      toolParam &&
+      ["hotDeals", "featured", "kpr", "dp", "marketing"].includes(toolParam)
+    ) {
+      selectToolAndScroll(toolParam);
+    }
+  }, [selectToolAndScroll]);
+
+  function scrollToSearch() {
+    setTimeout(() => {
+      document.getElementById("search")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 40);
+  }
+
+  const hotDeals = allListings.filter((l) => l.isPromo);
+  const featuredListings = allListings.filter((l) => l.isFeatured);
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      <PublicHeader
+        user={user}
+        activeTool={activeTool}
+        onSelectTool={selectToolAndScroll}
+        onScrollToSearch={scrollToSearch}
+      />
+
+      <main className="flex-1">
+        <HeroSection onQuickSearch={handleQuickSearch} />
+
+        <HotDealsTicker
+          items={hotDeals.slice(0, 8)}
+          onOpenHotDeals={() => selectToolAndScroll("hotDeals")}
+        />
+
+        <ToolPanelsSection
+          activeTab={activeTool}
+          onClose={() => setActiveTool("none")}
+          hotDeals={hotDeals}
+          featuredListings={featuredListings}
+          bankPrograms={bankPrograms}
+          agents={agents}
+        />
+
+        <SearchAndResultsSection
+          filters={filters}
+          onChangeFilters={setFilters}
+          onSearch={() => runSearch()}
+          projects={projects}
+          loading={loading}
+        />
+      </main>
+
+      <ComplaintAndFooter
+        onSelectKpr={() => selectToolAndScroll("kpr")}
+        onSelectFeatured={() => selectToolAndScroll("featured")}
+      />
+
+      <ReferralPopup />
+    </div>
+  );
+}

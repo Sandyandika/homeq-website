@@ -1,0 +1,89 @@
+@import "tailwindcss";
+
+:root {
+  --tp-blue: #126bff;
+  --tp-blue-dark: #0647d9;
+  --tp-navy: #082c78;
+  --tp-navy-deep: #071f55;
+  --tp-cyan: #28d8f4;
+  --tp-ink: #101e50;
+  --tp-muted: #526b8e;
+  --tp-soft: #eef7ff;
+  --tp-line: #d9e5f5;
+}
+
+@theme inline {
+  --color-tp-blue: var(--tp-blue);
+  --color-tp-blue-dark: var(--tp-blue-dark);
+  --color-tp-navy: var(--tp-navy);
+  --color-tp-navy-deep: var(--tp-navy-deep);
+  --color-tp-cyan: var(--tp-cyan);
+  --color-tp-ink: var(--tp-ink);
+  --color-tp-muted: var(--tp-muted);
+  --color-tp-soft: var(--tp-soft);
+  --color-tp-line: var(--tp-line);
+  --font-sans: var(--font-poppins), "Poppins", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: linear-gradient(180deg, #f3f8ff 0%, #ffffff 42%, #f5f9ff 100%);
+  color: var(--tp-ink);
+  font-family: var(--font-poppins), "Poppins", sans-serif;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+@keyframes promoPulseSoft {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 5px 14px rgba(165, 34, 24, 0.1);
+  }
+  50% {
+    transform: scale(1.012);
+    box-shadow: 0 8px 22px rgba(215, 25, 32, 0.22);
+  }
+}
+
+.promo-highlight {
+  animation: promoPulseSoft 2.4s ease-in-out infinite;
+}
+
+@keyframes hotDealsMarquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.hot-deals-marquee {
+  display: flex;
+  width: max-content;
+  animation: hotDealsMarquee 32s linear infinite;
+}
+
+.hot-deals-marquee:hover,
+.hot-deals-marquee:focus-within {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .promo-highlight,
+  .hot-deals-marquee {
+    animation: none;
+  }
+}

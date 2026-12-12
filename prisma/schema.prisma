@@ -1,0 +1,316 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  AGENT
+  MEMBER
+}
+
+enum TransactionType {
+  SALE
+  RENT
+}
+
+enum RentPeriod {
+  MONTHLY
+  YEARLY
+}
+
+enum AvailabilityStatus {
+  AVAILABLE
+  SOLD
+  RENTED
+}
+
+enum AdminListingStatus {
+  DRAFT
+  APPROVED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum RankingCategory {
+  BEST_LISTING
+  BEST_UNIT
+  BEST_ACHIEVEMENT
+  BEST_SELLING
+}
+
+enum BankProjectScope {
+  GENERAL
+  SPECIAL
+}
+
+enum WebsiteEventType {
+  PAGE_VIEW
+  LISTING_VIEW
+  WHATSAPP_CLICK
+  SEARCH_FILTER
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  name         String    @db.VarChar(150)
+  email        String    @unique @db.VarChar(191)
+  phone        String?   @db.VarChar(30)
+  passwordHash String    @map("password_hash") @db.VarChar(255)
+  role         UserRole  @default(MEMBER)
+  isActive     Boolean   @default(true) @map("is_active")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  agentProfile     AgentProfile?
+  memberProfile    MemberProfile?
+  createdRankings  AgentRanking[]    @relation("RankingCreator")
+  adminWorkReports AdminWorkReport[]
+  auditLogs        AuditLog[]
+
+  @@map("users")
+}
+
+model AgentProfile {
+  id             Int      @id @default(autoincrement())
+  userId         Int?     @unique @map("user_id")
+  agentCode      String   @unique @map("agent_code") @db.VarChar(50)
+  fullName       String   @map("full_name") @db.VarChar(150)
+  teamName       String   @map("team_name") @db.VarChar(120)
+  whatsappNumber String   @map("whatsapp_number") @db.VarChar(30)
+  photoUrl       String?  @map("photo_url") @db.VarChar(500)
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  user     User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  listings Listing[]
+  rankings AgentRanking[]
+
+  @@map("agent_profiles")
+}
+
+model MemberProfile {
+  id                     Int      @id @default(autoincrement())
+  userId                 Int      @unique @map("user_id")
+  referralCode           String   @unique @map("referral_code") @db.VarChar(32)
+  referredByCode         String?  @map("referred_by_code") @db.VarChar(32)
+  validReferralsCount    Int      @default(0) @map("valid_referrals_count")
+  validTransactionsCount Int      @default(0) @map("valid_transactions_count")
+  lotteryTickets         Int      @default(0) @map("lottery_tickets")
+  createdAt              DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("member_profiles")
+}
+
+model Project {
+  id            Int      @id @default(autoincrement())
+  name          String   @unique @db.VarChar(180)
+  developerName String?  @map("developer_name") @db.VarChar(180)
+  location      String   @db.VarChar(180)
+  description   String?  @db.Text
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  clusters Cluster[]
+  listings Listing[]
+
+  @@map("projects")
+}
+
+model Cluster {
+  id        Int      @id @default(autoincrement())
+  projectId Int      @map("project_id")
+  name      String   @db.VarChar(150)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  project  Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  listings Listing[]
+
+  @@unique([projectId, name], map: "uq_cluster_project_name")
+  @@map("clusters")
+}
+
+model Listing {
+  id                 Int                @id @default(autoincrement())
+  listingCode        String             @unique @map("listing_code") @db.VarChar(60)
+  projectId          Int                @map("project_id")
+  clusterId          Int?               @map("cluster_id")
+  agentId            Int                @map("agent_id")
+  titleType          String             @map("title_type") @db.VarChar(180)
+  typeCode           String?            @map("type_code") @db.VarChar(60)
+  propertyCategory   String             @map("property_category") @db.VarChar(60)
+  transactionType    TransactionType    @default(SALE) @map("transaction_type")
+  rentPeriod         RentPeriod?        @map("rent_period")
+  landDimension      String?            @map("land_dimension") @db.VarChar(60)
+  landArea           Decimal?           @map("land_area") @db.Decimal(10, 2)
+  buildingArea       Decimal?           @map("building_area") @db.Decimal(10, 2)
+  floors             Int?
+  bedrooms           Int?
+  bathrooms          Int?
+  facilities         Json?
+  basePrice          Decimal            @map("base_price") @db.Decimal(18, 2)
+  minDp              Decimal?           @map("min_dp") @db.Decimal(18, 2)
+  priceSource        String?            @map("price_source") @db.VarChar(150)
+  isPriceConfirmed   Boolean            @default(false) @map("is_price_confirmed")
+  availabilityStatus AvailabilityStatus @default(AVAILABLE) @map("availability_status")
+  adminStatus        AdminListingStatus @default(DRAFT) @map("admin_status")
+  paymentMethods     Json               @map("payment_methods")
+  installmentTenor   Int?               @map("installment_tenor")
+  installmentDp      Decimal?           @map("installment_dp") @db.Decimal(18, 2)
+  isPromo            Boolean            @default(false) @map("is_promo")
+  promoDetails       String?            @map("promo_details") @db.Text
+  notes              String?            @db.Text
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
+
+  project        Project            @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  cluster        Cluster?           @relation(fields: [clusterId], references: [id], onDelete: SetNull)
+  agent          AgentProfile       @relation(fields: [agentId], references: [id], onDelete: Restrict)
+  photos         ListingPhoto[]
+  highlights     ListingHighlight[]
+  kprSimulations KprSimulationLog[]
+  websiteEvents  WebsiteEvent[]
+
+  @@index([projectId])
+  @@index([clusterId])
+  @@index([adminStatus, availabilityStatus])
+  @@map("listings")
+}
+
+model ListingPhoto {
+  id        Int      @id @default(autoincrement())
+  listingId Int      @map("listing_id")
+  photoUrl  String   @map("photo_url") @db.VarChar(500)
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId, sortOrder])
+  @@map("listing_photos")
+}
+
+model ListingHighlight {
+  id        Int      @id @default(autoincrement())
+  listingId Int      @map("listing_id")
+  startDate DateTime @map("start_date") @db.Date
+  endDate   DateTime @map("end_date") @db.Date
+  sortOrder Int      @default(0) @map("sort_order")
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([isActive, startDate, endDate, sortOrder])
+  @@map("listing_highlights")
+}
+
+model BankKprProgram {
+  id                  Int              @id @default(autoincrement())
+  bankName            String           @map("bank_name") @db.VarChar(80)
+  programName         String           @map("program_name") @db.VarChar(180)
+  projectScope        BankProjectScope @default(GENERAL) @map("project_scope")
+  fixedRatePercent    Decimal          @map("fixed_rate_percent") @db.Decimal(5, 2)
+  fixedYears          Int              @map("fixed_years")
+  floatingRatePercent Decimal          @map("floating_rate_percent") @db.Decimal(5, 2)
+  minTenorYears       Int              @map("min_tenor_years")
+  maxTenorYears       Int              @map("max_tenor_years")
+  isActive            Boolean          @default(true) @map("is_active")
+  updatedAt           DateTime         @updatedAt @map("updated_at")
+
+  simulations KprSimulationLog[]
+
+  @@map("bank_kpr_programs")
+}
+
+model KprSimulationLog {
+  id                          Int      @id @default(autoincrement())
+  listingId                   Int?     @map("listing_id")
+  bankProgramId               Int      @map("bank_program_id")
+  propertyPrice               Decimal  @map("property_price") @db.Decimal(18, 2)
+  dpAmount                    Decimal  @map("dp_amount") @db.Decimal(18, 2)
+  tenorYears                  Int      @map("tenor_years")
+  estimatedMonthlyInstallment Decimal  @map("estimated_monthly_installment") @db.Decimal(18, 2)
+  leadName                    String?  @map("lead_name") @db.VarChar(120)
+  leadPhone                   String?  @map("lead_phone") @db.VarChar(30)
+  leadConsent                 Boolean  @default(false) @map("lead_consent")
+  createdAt                   DateTime @default(now()) @map("created_at")
+
+  listing     Listing?       @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  bankProgram BankKprProgram @relation(fields: [bankProgramId], references: [id], onDelete: Restrict)
+
+  @@index([createdAt])
+  @@index([bankProgramId])
+  @@map("kpr_simulations_log")
+}
+
+model AgentRanking {
+  id           Int             @id @default(autoincrement())
+  agentId      Int             @map("agent_id")
+  category     RankingCategory
+  metricValue  Decimal         @map("metric_value") @db.Decimal(18, 2)
+  periodLabel  String          @map("period_label") @db.VarChar(80)
+  recordedDate DateTime        @map("recorded_date") @db.Date
+  createdById  Int             @map("created_by")
+  createdAt    DateTime        @default(now()) @map("created_at")
+
+  agent     AgentProfile @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  createdBy User         @relation("RankingCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([category, recordedDate])
+  @@index([agentId])
+  @@map("agent_rankings")
+}
+
+model AdminWorkReport {
+  id          Int      @id @default(autoincrement())
+  reportDate  DateTime @map("report_date") @db.Date
+  taskTitle   String   @map("task_title") @db.VarChar(180)
+  status      String   @default("Belum dikerjakan") @db.VarChar(40)
+  isCompleted Boolean  @default(false) @map("is_completed")
+  notes       String?  @db.Text
+  adminId     Int      @map("admin_id")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  admin User @relation(fields: [adminId], references: [id], onDelete: Restrict)
+
+  @@index([reportDate])
+  @@map("admin_work_reports")
+}
+
+model AuditLog {
+  id          Int      @id @default(autoincrement())
+  actorUserId Int      @map("actor_user_id")
+  actorRole   UserRole @map("actor_role")
+  action      String   @db.VarChar(80)
+  entityType  String   @map("entity_type") @db.VarChar(60)
+  entityId    String   @map("entity_id") @db.VarChar(60)
+  oldValues   Json?    @map("old_values")
+  newValues   Json?    @map("new_values")
+  ipAddress   String?  @map("ip_address") @db.VarChar(45)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  actor User @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model WebsiteEvent {
+  id        Int              @id @default(autoincrement())
+  eventType WebsiteEventType @map("event_type")
+  listingId Int?             @map("listing_id")
+  metadata  Json?
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  listing Listing? @relation(fields: [listingId], references: [id], onDelete: SetNull)
+
+  @@index([eventType, createdAt])
+  @@map("website_events")
+}
