@@ -44,6 +44,8 @@ export default async function HomePage() {
           project: true,
           cluster: true,
           photos: { orderBy: { sortOrder: "asc" }, take: 1 },
+          _count: { select: { photos: true } },
+          agent: { select: { whatsappNumber: true } },
           highlights: {
             where: {
               isActive: true,
@@ -83,11 +85,19 @@ export default async function HomePage() {
       titleType: l.titleType,
       propertyCategory: l.propertyCategory,
       transactionType: l.transactionType,
+      rentPeriod: l.rentPeriod,
       basePrice: Number(l.basePrice),
       isPromo: l.isPromo,
       promoDetails: l.promoDetails,
       isFeatured: l.highlights.length > 0,
       coverPhoto: l.photos[0]?.photoUrl || null,
+      photoCount: l._count.photos,
+      agentWhatsappNumber: l.agent.whatsappNumber,
+      bedrooms: l.bedrooms,
+      bathrooms: l.bathrooms,
+      floors: l.floors,
+      landArea: l.landArea ? Number(l.landArea) : null,
+      buildingArea: l.buildingArea ? Number(l.buildingArea) : null,
     }));
 
     const projectMap = new Map<number, ProjectGroupCard>();

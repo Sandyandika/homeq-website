@@ -6,6 +6,8 @@ import type { SessionUser } from "@/lib/auth";
 import { buildWhatsappUrl, formatRupiah } from "@/lib/format";
 import { PublicHeader } from "./PublicHeader";
 import { ComplaintAndFooter } from "./ComplaintAndFooter";
+import { KprUnitCalculator } from "./KprUnitCalculator";
+import { UnitPhotoGallery } from "./UnitPhotoGallery";
 
 export interface ProjectUnitDetail {
   id: number;
@@ -251,23 +253,10 @@ export function ProjectDetailClient({
               </span>
             </div>
 
-            {/* Galeri Foto (Maks. 10 foto) */}
-            <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {selectedUnit.photos.length > 0 ? (
-                selectedUnit.photos.slice(0, 10).map((url, idx) => (
-                  <img
-                    key={idx}
-                    src={url}
-                    alt={`${selectedUnit.titleType} foto ${idx + 1}`}
-                    className="h-64 w-full rounded-xl object-cover"
-                  />
-                ))
-              ) : (
-                <div className="col-span-full flex h-56 items-center justify-center rounded-xl bg-[#eef6ff] text-sm font-bold text-[#526b8e]">
-                  Belum ada foto terunggah untuk tipe ini.
-                </div>
-              )}
-            </div>
+            <UnitPhotoGallery
+              photos={selectedUnit.photos}
+              title={selectedUnit.titleType}
+            />
 
             {selectedUnit.isPromo && selectedUnit.promoDetails && (
               <div className="promo-highlight mb-5 rounded-xl border border-[#f1c45b] border-l-4 border-l-[#d71920] bg-[#fff8e5] p-4 text-sm font-bold text-[#54251e]">
@@ -386,6 +375,20 @@ export function ProjectDetailClient({
                 )}
               </div>
             </div>
+
+            {selectedUnit.transactionType === "SALE" && (
+              <KprUnitCalculator
+                projectName={project.name}
+                listingId={selectedUnit.id}
+                listingCode={selectedUnit.listingCode}
+                titleType={selectedUnit.titleType}
+                basePrice={selectedUnit.basePrice}
+                minDp={selectedUnit.minDp}
+                agentName={selectedUnit.agent.fullName}
+                agentWhatsapp={selectedUnit.agent.whatsappNumber}
+                onWhatsappClick={() => handleWhatsappClick(selectedUnit)}
+              />
+            )}
 
             {/* Agen Penanggung Jawab & Tombol WhatsApp */}
             <div className="mt-6 flex flex-col items-start justify-between gap-4 rounded-2xl border border-[#cce5ff] bg-[#f2f8ff] p-5 sm:flex-row sm:items-center">

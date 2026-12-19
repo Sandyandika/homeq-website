@@ -19,9 +19,22 @@ interface RewardTransaction {
   member: { user: { name: string; email: string } };
 }
 
+interface RewardSummary {
+  PENDING: number;
+  VALID: number;
+  REJECTED: number;
+  validAmount: number;
+}
+
 export default function RewardTransactionManager() {
   const [members, setMembers] = useState<MemberOption[]>([]);
   const [transactions, setTransactions] = useState<RewardTransaction[]>([]);
+  const [summary, setSummary] = useState<RewardSummary>({
+    PENDING: 0,
+    VALID: 0,
+    REJECTED: 0,
+    validAmount: 0,
+  });
   const [memberProfileId, setMemberProfileId] = useState('');
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
@@ -37,6 +50,7 @@ export default function RewardTransactionManager() {
       if (!response.ok) throw new Error(data.error || 'Gagal memuat transaksi.');
       setMembers(data.members || []);
       setTransactions(data.transactions || []);
+      setSummary(data.summary);
       if (data.members?.[0]) {
         setMemberProfileId((current) => current || String(data.members[0].id));
       }
@@ -110,7 +124,28 @@ export default function RewardTransactionManager() {
 
   return (
     <div className="space-y-4">
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {[
+          { label: 'Menunggu Validasi', value: summary.PENDING.toLocaleString('id-ID'), icon: CircleDollarSign, tone: 'bg-amber-50 text-amber-600' },
+          { label: 'Transaksi Valid', value: summary.VALID.toLocaleString('id-ID'), icon: Check, tone: 'bg-emerald-50 text-emerald-600' },
+          { label: 'Transaksi Ditolak', value: summary.REJECTED.toLocaleString('id-ID'), icon: X, tone: 'bg-rose-50 text-rose-600' },
+          { label: 'Nilai Tervalidasi', value: formatRupiah(summary.validAmount), icon: CircleDollarSign, tone: 'bg-blue-50 text-[#2563eb]' },
+        ].map(({ label, value, icon: Icon, tone }) => (
+          <div key={label} className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
+            <div className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+              <span className={`flex h-7 w-7 items-center justify-center rounded-lg ${tone}`}>
+                <Icon className="h-4 w-4" aria-hidden="true" />
+              </span>
+              {label}
+            </div>
+            <div className="mt-3 truncate text-3xl font-extrabold tracking-tight text-[#0f172a]">
+              {value}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.03)] sm:p-5">
         <h2 className="flex items-center gap-2 text-lg font-extrabold text-[#082c78]">
           <CircleDollarSign className="h-5 w-5" /> HOMEQ REWARDS: Transaksi Member
         </h2>
@@ -172,71 +207,73 @@ export default function RewardTransactionManager() {
         </p>
       )}
 
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="border-b border-slate-100 px-4 py-3 text-sm font-extrabold text-[#082c78]">
+      <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.03)] sm:p-5">
+        <div className="mb-3 text-sm font-extrabold text-[#082c78]">
           Transaksi Terbaru
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[700px] text-left text-xs">
-            <thead className="bg-slate-50 font-bold uppercase text-slate-500">
-              <tr>
-                <th className="px-4 py-3">Member</th>
-                <th className="px-4 py-3">Nilai</th>
-                <th className="px-4 py-3">Dibuat</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Tindakan</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {loading ? (
-                <tr><td colSpan={5} className="px-4 py-6 text-center text-slate-400">Memuat...</td></tr>
-              ) : transactions.length === 0 ? (
-                <tr><td colSpan={5} className="px-4 py-6 text-center text-slate-400">Belum ada transaksi.</td></tr>
-              ) : transactions.map((transaction) => (
-                <tr key={transaction.id}>
-                  <td className="px-4 py-3">
-                    <strong className="block text-slate-800">{transaction.member.user.name}</strong>
-                    <span className="text-slate-500">{transaction.member.user.email}</span>
-                  </td>
-                  <td className="px-4 py-3 font-semibold">{formatRupiah(Number(transaction.amount))}</td>
-                  <td className="px-4 py-3">
-                    <span>{new Date(transaction.createdAt).toLocaleDateString('id-ID')}</span>
-                    {transaction.description ? <span className="block text-slate-500">{transaction.description}</span> : null}
-                  </td>
-                  <td className="px-4 py-3 font-bold">
+        {loading ? (
+          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-10 text-center text-sm text-slate-500">
+            Memuat transaksi...
+          </div>
+        ) : transactions.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-10 text-center text-sm text-slate-500">
+            Belum ada transaksi.
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {transactions.map((transaction) => (
+              <article key={transaction.id} className="grid grid-cols-1 items-center gap-3 rounded-xl border border-slate-200/80 bg-white p-3.5 transition hover:border-blue-200 hover:shadow-[0_6px_20px_rgba(15,23,42,0.05)] sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_auto]">
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-bold text-[#0f172a]">{transaction.member.user.name}</div>
+                  <div className="truncate text-xs text-slate-500">{transaction.member.user.email}</div>
+                  {transaction.description ? (
+                    <div className="mt-1 truncate text-xs text-slate-500">{transaction.description}</div>
+                  ) : null}
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 sm:block">
+                  <div className="text-sm font-extrabold text-[#082c78]">
+                    {formatRupiah(Number(transaction.amount))}
+                  </div>
+                  <div className="mt-1 text-[11px] text-slate-500">
+                    {new Date(transaction.createdAt).toLocaleDateString('id-ID')}
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-3 sm:justify-end">
+                  <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                    transaction.status === 'VALID' ? 'bg-emerald-50 text-emerald-700' :
+                    transaction.status === 'REJECTED' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'
+                  }`}>
                     {transaction.status === 'PENDING' ? 'Menunggu' : transaction.status === 'VALID' ? 'Valid' : 'Ditolak'}
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    {transaction.status === 'PENDING' ? (
-                      <div className="inline-flex gap-2">
-                        <button
-                          type="button"
-                          disabled={working}
-                          onClick={() => handleReview(transaction.id, 'VALID')}
-                          aria-label={`Validasi transaksi ${transaction.id}`}
-                          className="rounded-lg bg-emerald-50 p-2 text-emerald-700 disabled:opacity-50"
-                        >
-                          <Check className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={working}
-                          onClick={() => handleReview(transaction.id, 'REJECTED')}
-                          aria-label={`Tolak transaksi ${transaction.id}`}
-                          className="rounded-lg bg-rose-50 p-2 text-rose-700 disabled:opacity-50"
-                        >
-                          <X className="h-4 w-4" />
-                        </button>
-                      </div>
-                    ) : (
-                      <span className="text-slate-400">Selesai</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                  </span>
+                  {transaction.status === 'PENDING' ? (
+                    <div className="inline-flex gap-2">
+                      <button
+                        type="button"
+                        disabled={working}
+                        onClick={() => handleReview(transaction.id, 'VALID')}
+                        aria-label={`Validasi transaksi ${transaction.id}`}
+                        className="rounded-lg bg-emerald-50 p-2 text-emerald-700 disabled:opacity-50"
+                      >
+                        <Check className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={working}
+                        onClick={() => handleReview(transaction.id, 'REJECTED')}
+                        aria-label={`Tolak transaksi ${transaction.id}`}
+                        className="rounded-lg bg-rose-50 p-2 text-rose-700 disabled:opacity-50"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ) : (
+                    <span className="text-xs text-slate-400">Selesai</span>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );

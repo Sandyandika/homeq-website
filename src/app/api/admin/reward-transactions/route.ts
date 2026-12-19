@@ -12,7 +12,7 @@ export async function GET() {
   if (!guard.ok) return guard.response;
 
   try {
-    const [members, transactions] = await Promise.all([
+    const [members, transactions, statusGroups] = await Promise.all([
       prisma.memberProfile.findMany({
         where: { user: { isActive: true } },
         orderBy: { user: { name: 'asc' } },
@@ -30,9 +30,29 @@ export async function GET() {
           },
         },
       }),
+      prisma.rewardTransaction.groupBy({
+        by: ['status'],
+        _count: { _all: true },
+        _sum: { amount: true },
+      }),
     ]);
 
-    return NextResponse.json({ members, transactions });
+    const summary = {
+      PENDING: 0,
+      VALID: 0,
+      REJECTED: 0,
+      validAmount: 0,
+    };
+    for (const group of statusGroups) {
+      if (group.status === 'PENDING') summary.PENDING = group._count._all;
+      if (group.status === 'VALID') {
+        summary.VALID = group._count._all;
+        summary.validAmount = Number(group._sum.amount ?? 0);
+      }
+      if (group.status === 'REJECTED') summary.REJECTED = group._count._all;
+    }
+
+    return NextResponse.json({ members, transactions, summary });
   } catch (error) {
     console.error('[admin/reward-transactions GET]', error);
     return NextResponse.json(

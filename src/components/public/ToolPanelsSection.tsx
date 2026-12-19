@@ -9,6 +9,7 @@ import {
   formatRupiah,
   getComplaintWhatsappHref,
 } from "@/lib/format";
+import { FeaturedListingsPanel } from "./FeaturedListingsPanel";
 
 export interface PublicListingFlat {
   id: number;
@@ -25,6 +26,14 @@ export interface PublicListingFlat {
   promoDetails: string | null;
   isFeatured: boolean;
   coverPhoto: string | null;
+  bedrooms?: number | null;
+  bathrooms?: number | null;
+  floors?: number | null;
+  landArea?: number | null;
+  buildingArea?: number | null;
+  rentPeriod?: string | null;
+  photoCount?: number;
+  agentWhatsappNumber?: string | null;
 }
 
 export interface BankProgramItem {
@@ -55,6 +64,7 @@ interface ToolPanelsSectionProps {
   featuredListings: PublicListingFlat[];
   bankPrograms: BankProgramItem[];
   agents: MarketingAgentItem[];
+  lowestFixedRate: number;
 }
 
 export function ToolPanelsSection({
@@ -64,6 +74,7 @@ export function ToolPanelsSection({
   featuredListings,
   bankPrograms,
   agents,
+  lowestFixedRate,
 }: ToolPanelsSectionProps) {
   // State Simulasi KPR
   const uniqueBanks = useMemo(
@@ -174,38 +185,44 @@ export function ToolPanelsSection({
   return (
     <section id="tool-panel" className="mx-auto mt-6 max-w-[1320px] scroll-mt-4 px-4">
       <div className="rounded-2xl border border-[#d9e5f5] bg-white p-6 shadow-sm sm:p-8">
-        <div className="mb-4 flex items-center justify-between">
-          <span className="text-[11px] font-extrabold tracking-[2px] text-[#0875ed] uppercase">
-            {activeTab === "hotDeals" && "🔥 PROMO PILIHAN"}
-            {activeTab === "featured" && "TIMES PROPERTY SELECT"}
-            {activeTab === "kpr" && "PERENCANAAN PEMBELIAN"}
-            {activeTab === "dp" && "RENCANAKAN UANG MUKA"}
-            {activeTab === "marketing" && "KONSULTASI LANGSUNG"}
-          </span>
-          <button
-            type="button"
-            onClick={onClose}
-            className="cursor-pointer rounded-lg bg-[#e4f2ff] px-3 py-1.5 text-xs font-bold text-[#10449a] hover:brightness-95"
-          >
-            Tutup Panel ✕
-          </button>
-        </div>
+        {activeTab !== "featured" && (
+          <div className="mb-4 flex items-center justify-between">
+            <span className="text-[11px] font-extrabold tracking-[2px] text-[#0875ed] uppercase">
+              {activeTab === "hotDeals" && "🔥 PROMO PILIHAN"}
+              {activeTab === "kpr" && "PERENCANAAN PEMBELIAN"}
+              {activeTab === "dp" && "RENCANAKAN UANG MUKA"}
+              {activeTab === "marketing" && "KONSULTASI LANGSUNG"}
+            </span>
+            <button
+              type="button"
+              onClick={onClose}
+              className="cursor-pointer rounded-lg bg-[#e4f2ff] px-3 py-1.5 text-xs font-bold text-[#10449a] hover:brightness-95"
+            >
+              Tutup Panel ✕
+            </button>
+          </div>
+        )}
 
-        {/* Panel Hot Deals & Featured */}
-        {(activeTab === "hotDeals" || activeTab === "featured") && (
+        {activeTab === "featured" && (
+          <FeaturedListingsPanel
+            items={featuredListings}
+            lowestFixedRate={lowestFixedRate}
+            onClose={onClose}
+          />
+        )}
+
+        {/* Panel Hot Deals */}
+        {activeTab === "hotDeals" && (
           <div>
             <h2 className="text-2xl font-extrabold text-[#0b2058]">
-              {activeTab === "hotDeals"
-                ? "Hot Deals — Semua Listing Promo"
-                : "Listing Pilihan"}
+              Hot Deals — Semua Listing Promo
             </h2>
             <p className="mt-1 mb-5 text-sm text-[#526b8e]">
               Menampilkan listing terpublikasi dan tersedia sesuai pengaturan
               Admin.
             </p>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {(activeTab === "hotDeals" ? hotDeals : featuredListings).map(
-                (item) => (
+              {hotDeals.map((item) => (
                   <Link
                     key={item.id}
                     href={`/projects/${item.projectId}`}
@@ -247,10 +264,8 @@ export function ToolPanelsSection({
                       )}
                     </div>
                   </Link>
-                )
-              )}
-              {(activeTab === "hotDeals" ? hotDeals : featuredListings)
-                .length === 0 && (
+                ))}
+              {hotDeals.length === 0 && (
                 <p className="col-span-full text-sm text-[#687b99]">
                   Belum ada listing pada kategori ini.
                 </p>
@@ -436,8 +451,8 @@ export function ToolPanelsSection({
                 )}
 
                 {showLeadModal && (
-                  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-                    <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+                  <div className="animate-modal-fade fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]">
+                    <div className="animate-modal-scale w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
                       <div className="mb-3 flex items-center justify-between">
                         <h3 className="text-lg font-extrabold text-[#0b2058]">
                           Konsultasi KPR Lanjut

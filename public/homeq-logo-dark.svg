@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 140">
+  <defs>
+    <linearGradient id="roofB" x1="0" y1="1" x2="1" y2="0">
+      <stop stop-color="#17cdf1" />
+      <stop offset="1" stop-color="#0878da" />
+    </linearGradient>
+    <linearGradient id="roofG" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#b7ec39" />
+      <stop offset="1" stop-color="#45bd38" />
+    </linearGradient>
+    <linearGradient id="q" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#8bd63a" />
+      <stop offset=".48" stop-color="#68cf54" />
+      <stop offset="1" stop-color="#10aeb5" />
+    </linearGradient>
+  </defs>
+  <path d="M204 58 254 20 300 52 294 61 254 34 210 66Z" fill="url(#roofB)" />
+  <path d="M254 20 326 72 316 75 254 34Z" fill="url(#roofG)" />
+  <text
+    x="12"
+    y="106"
+    fill="#0b2058"
+    font-family="Arial,Helvetica,sans-serif"
+    font-size="94"
+    font-style="italic"
+    font-weight="900"
+    letter-spacing="-7"
+  >
+    Home
+  </text>
+  <g fill="#fff">
+    <rect x="300" y="43" width="14" height="14" rx="2" />
+    <rect x="318" y="43" width="14" height="14" rx="2" />
+    <rect x="300" y="61" width="14" height="14" rx="2" />
+    <rect x="318" y="61" width="14" height="14" rx="2" />
+  </g>
+  <path
+    d="M337 65c0-30 23-51 54-51 33 0 55 21 55 53 0 20-8 35-23 45l29 24-17 17-32-27c-4 1-8 1-12 1-31 0-54-24-54-62Zm31 0c0 18 9 31 23 31 15 0 24-13 24-31 0-18-9-30-24-30-14 0-23 12-23 30Z"
+    fill="url(#q)"
+    fill-rule="evenodd"
+  />
+  <text
+    x="139"
+    y="128"
+    fill="#526b8e"
+    font-family="Arial,Helvetica,sans-serif"
+    font-size="14"
+    font-weight="700"
+    letter-spacing="7"
+  >
+    HOME QUALITY
+  </text>
+</svg>

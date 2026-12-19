@@ -123,37 +123,57 @@ export default function InsightManager() {
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
               <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
-                <Eye className="h-4 w-4 text-[#126bff]" /> Views (Page + Unit)
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-[#2563eb]">
+                  <Eye className="h-4 w-4" aria-hidden="true" />
+                </span>
+                Views (Page + Unit)
               </div>
-              <div className="mt-2 text-2xl font-black text-[#082c78]">
+              <div className="mt-3 text-3xl font-extrabold tracking-tight text-[#0f172a]">
                 {(data.summary.pageViews + data.summary.listingViews).toLocaleString('id-ID')}
               </div>
-            </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
-                <MessageCircle className="h-4 w-4 text-emerald-600" /> Klik WhatsApp
+              <div className="mt-2 text-[11px] text-slate-500">
+                {data.summary.pageViews.toLocaleString('id-ID')} page · {data.summary.listingViews.toLocaleString('id-ID')} unit
               </div>
-              <div className="mt-2 text-2xl font-black text-emerald-700">
+            </div>
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                </span>
+                Klik WhatsApp
+              </div>
+              <div className="mt-3 text-3xl font-extrabold tracking-tight text-emerald-700">
                 {data.summary.whatsappClicks.toLocaleString('id-ID')}
               </div>
+              <div className="mt-2 text-[11px] text-slate-500">Interaksi dengan agen</div>
             </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
               <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
-                <Calculator className="h-4 w-4 text-amber-600" /> Simulasi KPR
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+                  <Calculator className="h-4 w-4" aria-hidden="true" />
+                </span>
+                Simulasi KPR
               </div>
-              <div className="mt-2 text-2xl font-black text-[#082c78]">
+              <div className="mt-3 text-3xl font-extrabold tracking-tight text-[#0f172a]">
                 {data.summary.kprSimulations.toLocaleString('id-ID')}
               </div>
+              <div className="mt-2 text-[11px] text-slate-500">{data.summary.searchFilters.toLocaleString('id-ID')} pencarian difilter</div>
             </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
               <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
-                <Users className="h-4 w-4 text-cyan-600" /> Lead KPR (Consent)
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-cyan-50 text-cyan-600">
+                  <Users className="h-4 w-4" aria-hidden="true" />
+                </span>
+                Lead KPR (Consent)
               </div>
-              <div className="mt-2 text-2xl font-black text-[#082c78]">
+              <div className="mt-3 text-3xl font-extrabold tracking-tight text-[#0f172a]">
                 {data.summary.leadsWithConsent.toLocaleString('id-ID')}
+              </div>
+              <div className="mt-2 text-[11px] text-slate-500">
+                {data.summary.publishedListingsCount.toLocaleString('id-ID')} listing tayang
               </div>
             </div>
           </div>
@@ -239,45 +259,43 @@ export default function InsightManager() {
           </div>
 
           {/* Lead KPR */}
-          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div className="border-b border-slate-100 px-4 py-3 text-sm font-extrabold text-[#082c78]">
+          <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.03)] sm:p-5">
+            <div className="mb-3 text-sm font-extrabold text-[#082c78]">
               Daftar Lead KPR Terbaru (Dengan Persetujuan)
             </div>
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 font-bold uppercase text-slate-500">
-                <tr>
-                  <th className="px-4 py-2.5">Nama</th>
-                  <th className="px-4 py-2.5">No. HP / WA</th>
-                  <th className="px-4 py-2.5">Bank</th>
-                  <th className="px-4 py-2.5">Harga Properti</th>
-                  <th className="px-4 py-2.5">Est. Cicilan/bln</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {data.recentLeads.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="px-4 py-5 text-center text-slate-400">
-                      Belum ada lead KPR dengan persetujuan.
-                    </td>
-                  </tr>
-                ) : (
-                  data.recentLeads.map((l) => (
-                    <tr key={l.id}>
-                      <td className="px-4 py-2.5 font-bold text-slate-800">{l.leadName || '-'}</td>
-                      <td className="px-4 py-2.5 font-mono">{l.leadPhone || '-'}</td>
-                      <td className="px-4 py-2.5">
-                        {l.bankName} ({l.programName})
-                      </td>
-                      <td className="px-4 py-2.5">{formatRupiah(l.propertyPrice)}</td>
-                      <td className="px-4 py-2.5 font-bold text-[#126bff]">
-                        {formatRupiah(l.estimatedMonthlyInstallment)}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+            {data.recentLeads.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-8 text-center text-xs text-slate-400">
+                Belum ada lead KPR dengan persetujuan.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
+                {data.recentLeads.map((l) => (
+                  <article key={l.id} className="rounded-xl border border-slate-200/80 bg-white p-3.5 transition hover:border-blue-200">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <div className="text-sm font-bold text-[#0f172a]">{l.leadName || 'Nama tidak tersedia'}</div>
+                        <div className="text-xs text-slate-500">{l.leadPhone || 'Nomor tidak tersedia'}</div>
+                      </div>
+                      <span className="rounded-full bg-cyan-50 px-2.5 py-1 text-[10px] font-bold text-cyan-700">
+                        {new Date(l.createdAt).toLocaleDateString('id-ID')}
+                      </span>
+                    </div>
+                    <div className="mt-3 flex flex-wrap items-end justify-between gap-3 border-t border-slate-100 pt-3 text-xs">
+                      <div>
+                        <div className="font-semibold text-[#082c78]">{l.bankName}</div>
+                        <div className="text-slate-500">{l.programName}</div>
+                        <div className="mt-1 text-slate-500">Harga {formatRupiah(l.propertyPrice)}</div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Estimasi cicilan/bln</div>
+                        <div className="mt-1 font-extrabold text-[#126bff]">{formatRupiah(l.estimatedMonthlyInstallment)}</div>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
         </>
       )}
     </div>

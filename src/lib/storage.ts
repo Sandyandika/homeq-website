@@ -79,6 +79,12 @@ export async function processAndUploadImage(params: {
     return { url, sizeBytes: webpBuffer.length, storageMode: "cloud" };
   }
 
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "Konfigurasi cloud storage (STORAGE_ACCESS_KEY_ID, STORAGE_SECRET_ACCESS_KEY, STORAGE_BUCKET) wajib diisi di lingkungan produksi."
+    );
+  }
+
   // Fallback penyimpanan lokal untuk lingkungan pengembangan tanpa kredensial R2/S3
   const targetDir = path.join(process.cwd(), "public", "uploads", params.folder);
   await mkdir(targetDir, { recursive: true });

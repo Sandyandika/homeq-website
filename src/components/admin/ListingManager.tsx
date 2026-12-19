@@ -1,17 +1,24 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  AlertCircle,
+  AlertTriangle,
+  Archive,
+  Building2,
+  Check,
   CheckCircle2,
   Edit3,
   Eye,
+  FileText,
+  Home,
+  Image as ImageIcon,
   Plus,
   Search,
   Trash2,
+  TrendingUp,
   Upload,
   X,
-  Archive,
-  RotateCcw,
 } from 'lucide-react';
 import { formatRupiah } from '@/lib/format';
 
@@ -32,6 +39,7 @@ interface AgentOption {
   fullName: string;
   teamName: string;
   whatsappNumber: string;
+  photoUrl?: string | null;
 }
 
 interface ListingItem {
@@ -138,11 +146,38 @@ const EMPTY_FORM: ListingFormState = {
 };
 
 const STATUS_BADGE: Record<AdminStatus, string> = {
-  DRAFT: 'bg-slate-100 text-slate-700 border-slate-200',
-  APPROVED: 'bg-amber-50 text-amber-700 border-amber-200',
-  PUBLISHED: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  ARCHIVED: 'bg-rose-50 text-rose-700 border-rose-200',
+  DRAFT: 'bg-amber-50 text-amber-700 border-amber-200/80',
+  APPROVED: 'bg-blue-50 text-blue-700 border-blue-200/80',
+  PUBLISHED: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
+  ARCHIVED: 'bg-rose-50 text-rose-700 border-rose-200/80',
 };
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'HQ';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function getAvatarTint(name: string): string {
+  const tones = [
+    'bg-blue-100 text-blue-700',
+    'bg-emerald-100 text-emerald-700',
+    'bg-violet-100 text-violet-700',
+    'bg-amber-100 text-amber-700',
+    'bg-rose-100 text-rose-700',
+    'bg-cyan-100 text-cyan-700',
+  ];
+  let sum = 0;
+  for (let i = 0; i < name.length; i++) sum += name.charCodeAt(i);
+  return tones[sum % tones.length];
+}
+
+function formatAvailabilityLabel(status: AvailStatus): string {
+  if (status === 'SOLD') return 'Sold';
+  if (status === 'RENTED') return 'Rented';
+  return 'Available';
+}
 
 export default function ListingManager() {
   const [listings, setListings] = useState<ListingItem[]>([]);
@@ -160,16 +195,13 @@ export default function ListingManager() {
 
   const [deleteTarget, setDeleteTarget] = useState<ListingItem | null>(null);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deleteStep, setDeleteStep] = useState<1 | 2>(1);
 
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const params = new URLSearchParams();
-      if (statusFilter !== 'ALL') params.set('status', statusFilter);
-      if (searchQuery.trim()) params.set('q', searchQuery.trim());
-
       const [listRes, metaRes] = await Promise.all([
-        fetch(`/api/admin/listings?${params.toString()}`),
+        fetch('/api/admin/listings'),
         fetch('/api/admin/projects'),
       ]);
 
@@ -186,7 +218,32 @@ export default function ListingManager() {
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, searchQuery]);
+  }, []);
+
+  const counts = useMemo(() => {
+    const draft = listings.filter((l) => l.adminStatus === 'DRAFT').length;
+    const approved = listings.filter((l) => l.adminStatus === 'APPROVED').length;
+    const published = listings.filter((l) => l.adminStatus === 'PUBLISHED').length;
+    const archived = listings.filter((l) => l.adminStatus === 'ARCHIVED').length;
+    const total = listings.length;
+    return { total, draft, approved, published, archived };
+  }, [listings]);
+
+  const filteredListings = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return listings.filter((item) => {
+      if (statusFilter !== 'ALL' && item.adminStatus !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        item.listingCode.toLowerCase().includes(q) ||
+        item.titleType.toLowerCase().includes(q) ||
+        item.project.name.toLowerCase().includes(q) ||
+        item.project.location.toLowerCase().includes(q) ||
+        (item.cluster?.name || '').toLowerCase().includes(q) ||
+        item.agent.fullName.toLowerCase().includes(q)
+      );
+    });
+  }, [listings, statusFilter, searchQuery]);
 
   useEffect(() => {
     loadData();
@@ -403,6 +460,7 @@ export default function ListingManager() {
     } finally {
       setDeleteTarget(null);
       setDeleteConfirmText('');
+      setDeleteStep(1);
     }
   };
 
@@ -410,229 +468,427 @@ export default function ListingManager() {
     (p) => p.name.toLowerCase() === form.projectName.trim().toLowerCase(),
   );
 
+  const draftPercent =
+    counts.total > 0 ? Math.round((counts.draft / counts.total) * 100) : 0;
+  const publishedPercent =
+    counts.total > 0 ? Math.round((counts.published / counts.total) * 100) : 0;
+  const archivedPercent =
+    counts.total > 0 ? Math.round((counts.archived / counts.total) * 100) : 0;
+
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white p-4 shadow-sm border border-slate-200">
+    <div className="space-y-5">
+      {/* Integrated Header + Search + Primary CTA */}
+      <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
         <div>
-          <h2 className="text-lg font-extrabold text-[#082c78]">Manajemen Listing Properti</h2>
-          <p className="text-xs text-slate-500">
-            Alur status wajib: DRAFT &rarr; APPROVED &rarr; PUBLISHED &rarr; ARCHIVED. Hapus permanen
-            hanya dari DRAFT atau ARCHIVED.
-          </p>
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#0f172a] sm:text-[28px]">
+            Manajemen Listing Properti
+          </h1>
+          <div className="mt-2 inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-200/60 px-2.5 py-1 text-[10px] font-bold tracking-wider text-slate-600 uppercase">
+            <span>DRAFT</span>
+            <span className="text-slate-400">→</span>
+            <span>APPROVED</span>
+            <span className="text-slate-400">→</span>
+            <span>PUBLISHED</span>
+            <span className="text-slate-400">→</span>
+            <span>ARCHIVED</span>
+          </div>
         </div>
-        <button
-          type="button"
-          onClick={openCreateModal}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#126bff] px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-[#082c78]"
-        >
-          <Plus className="h-4 w-4" />
-          Tambah Listing
-        </button>
+
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+          <div className="relative min-w-[260px] flex-1 sm:w-[300px]">
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Cari kode, proyek, tipe, agen..."
+              className="w-full rounded-xl border border-slate-200/90 bg-white py-2.5 pr-4 pl-10 text-xs font-medium text-slate-800 shadow-xs transition outline-none placeholder:text-slate-400 focus:border-[#2563eb] focus:ring-2 focus:ring-blue-100"
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#2563eb] px-4 py-2.5 text-xs font-bold text-white shadow-sm shadow-blue-600/20 transition hover:bg-[#1d4ed8]"
+          >
+            <Plus className="h-4 w-4" />
+            Tambah Listing
+          </button>
+        </div>
       </div>
 
+      {/* Feedback Banner */}
       {feedback && (
         <div
-          className={`rounded-xl border px-4 py-2.5 text-sm font-semibold ${
+          className={`flex items-center justify-between rounded-xl border px-4 py-2.5 text-xs font-semibold ${
             feedback.type === 'ok'
               ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
               : 'border-rose-200 bg-rose-50 text-rose-800'
           }`}
         >
-          {feedback.text}
+          <span>{feedback.text}</span>
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            className="rounded p-0.5 opacity-70 hover:opacity-100"
+            aria-label="Tutup pesan"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white p-3.5 shadow-sm border border-slate-200">
-        <div className="flex flex-wrap gap-1.5">
-          {(['ALL', 'DRAFT', 'APPROVED', 'PUBLISHED', 'ARCHIVED'] as const).map((st) => (
-            <button
-              key={st}
-              type="button"
-              onClick={() => setStatusFilter(st)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                statusFilter === st
-                  ? 'bg-[#082c78] text-white'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
+      {/* 4-Column Modular Bento KPI Grid */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {/* Card 1: Total Listing */}
+        <div className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+                <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-blue-50 text-[#2563eb]">
+                  <Building2 className="h-3.5 w-3.5" />
+                </span>
+                Total Listing
+              </div>
+              <div className="mt-3 text-3xl font-extrabold tracking-tight text-[#0f172a]">
+                {counts.total.toLocaleString('id-ID')}
+              </div>
+            </div>
+            <svg
+              viewBox="0 0 96 42"
+              className="mt-2 h-11 w-24 shrink-0 overflow-visible"
+              aria-hidden="true"
             >
-              {st === 'ALL' ? 'Semua' : st}
-            </button>
-          ))}
+              <path
+                d="M4 34 C18 32, 24 22, 38 24 C50 26, 56 14, 70 16 C80 17, 86 9, 92 6"
+                fill="none"
+                stroke="#2563eb"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+              />
+              <circle cx="92" cy="6" r="4" fill="#1e3a8a" stroke="#dbeafe" strokeWidth="2.5" />
+            </svg>
+          </div>
+          <div className="mt-3 flex items-center gap-2">
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
+              <TrendingUp className="h-3 w-3" />
+              {counts.published} aktif tayang
+            </span>
+          </div>
         </div>
 
-        <div className="relative min-w-[240px]">
-          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari kode, proyek, tipe, agen..."
-            className="w-full rounded-xl border border-slate-200 py-1.5 pl-9 pr-3 text-sm outline-none focus:border-[#126bff]"
-          />
+        {/* Card 2: Draft Unit */}
+        <div className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
+          <div>
+            <div className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+                <FileText className="h-3.5 w-3.5" />
+              </span>
+              Draft Unit
+            </div>
+            <div className="mt-3 text-3xl font-extrabold tracking-tight text-[#0f172a]">
+              {counts.draft.toLocaleString('id-ID')}
+            </div>
+          </div>
+          <div className="mt-3 flex items-center gap-2.5">
+            <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-amber-700">
+              <AlertCircle className="h-3.5 w-3.5 text-amber-500" />
+              {counts.draft > 0 ? 'Review Needed' : 'Semua aman'}
+            </span>
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+              <div
+                className="h-full rounded-full bg-amber-400 transition-all"
+                style={{ width: `${Math.max(counts.draft > 0 ? 12 : 0, draftPercent)}%` }}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Card 3: Published Unit */}
+        <div className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+                <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+                  <TrendingUp className="h-3.5 w-3.5" />
+                </span>
+                Published Unit
+              </div>
+              <div className="mt-3 text-3xl font-extrabold tracking-tight text-[#0f172a]">
+                {counts.published.toLocaleString('id-ID')}
+              </div>
+            </div>
+            <div className="mt-6 flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+              <span className="text-[11px] font-bold text-slate-500">{publishedPercent}%</span>
+            </div>
+          </div>
+          <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+            <div
+              className="h-full rounded-full bg-[#2563eb] transition-all"
+              style={{ width: `${publishedPercent}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Card 4: Archived (Sold/Rented) */}
+        <div className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
+          <div>
+            <div className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-rose-50 text-rose-500">
+                <Home className="h-3.5 w-3.5" />
+              </span>
+              Archived (Sold/Rented)
+            </div>
+            <div className="mt-3 text-3xl font-extrabold tracking-tight text-[#0f172a]">
+              {counts.archived.toLocaleString('id-ID')}
+            </div>
+          </div>
+          <div className="mt-3 flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+            <TrendingUp className="h-3 w-3 text-slate-400" />
+            <span>Rasio arsip: {archivedPercent}% dari total listing</span>
+          </div>
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs font-bold uppercase text-slate-500">
-              <tr>
-                <th className="px-4 py-3">Unit & Proyek</th>
-                <th className="px-4 py-3">Harga & Pembayaran</th>
-                <th className="px-4 py-3">Agen PIC</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Aksi</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {loading ? (
-                <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
-                    Memuat data listing...
-                  </td>
-                </tr>
-              ) : listings.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
-                    Belum ada listing untuk filter ini.
-                  </td>
-                </tr>
-              ) : (
-                listings.map((item) => (
-                  <tr key={item.id} className="hover:bg-slate-50/70">
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-3">
-                        <div className="h-12 w-16 shrink-0 overflow-hidden rounded-lg bg-slate-100 border border-slate-200">
-                          {item.photos[0] ? (
-                            <img
-                              src={item.photos[0].photoUrl}
-                              alt={item.titleType}
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            <div className="flex h-full items-center justify-center text-[10px] text-slate-400">
-                              No Foto
-                            </div>
-                          )}
-                        </div>
-                        <div>
-                          <div className="font-bold text-[#101e50]">
-                            {item.titleType}{' '}
-                            <span className="text-xs font-normal text-slate-400">
-                              ({item.listingCode})
-                            </span>
-                          </div>
-                          <div className="text-xs text-slate-600">
-                            {item.project.name}
-                            {item.cluster ? ` • ${item.cluster.name}` : ''} — {item.project.location}
-                          </div>
-                          <div className="text-[11px] text-slate-400">
-                            {item.propertyCategory} • {item.transactionType} •{' '}
-                            {item.photos.length} foto
-                          </div>
-                        </div>
+      {/* Card-Based Hybrid Data Panel */}
+      <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.03)] sm:p-5">
+        {/* Status Filter Pill Tabs with Counts */}
+        <div className="mb-4 flex flex-wrap items-center gap-2 border-b border-slate-100 pb-3.5">
+          {(
+            [
+              { key: 'ALL', label: 'Semua', count: counts.total },
+              { key: 'DRAFT', label: 'Draft', count: counts.draft },
+              { key: 'APPROVED', label: 'Approved', count: counts.approved },
+              { key: 'PUBLISHED', label: 'Published', count: counts.published },
+              { key: 'ARCHIVED', label: 'Archived', count: counts.archived },
+            ] as const
+          ).map((tab) => {
+            const active = statusFilter === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setStatusFilter(tab.key)}
+                className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                  active
+                    ? 'bg-[#eff6ff] text-[#2563eb] ring-1 ring-blue-100'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                    active
+                      ? 'bg-[#2563eb] text-white'
+                      : 'bg-slate-100 text-slate-500'
+                  }`}
+                >
+                  {tab.count.toLocaleString('id-ID')}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Column Header Row (Desktop) */}
+        <div className="mb-2.5 hidden grid-cols-[minmax(0,2.3fr)_minmax(0,1.25fr)_minmax(0,1.2fr)_minmax(0,0.9fr)_minmax(0,1.35fr)] items-center gap-4 px-4 text-[10px] font-bold tracking-[0.06em] text-slate-400 uppercase lg:grid">
+          <div>Unit & Proyek</div>
+          <div>Harga & Pembayaran</div>
+          <div>Agen PIC</div>
+          <div>Status</div>
+          <div className="text-right">Aksi</div>
+        </div>
+
+        {/* Card-Based Rows */}
+        {loading ? (
+          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-10 text-center text-sm font-medium text-slate-500">
+            Memuat data listing...
+          </div>
+        ) : filteredListings.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-10 text-center text-sm font-medium text-slate-500">
+            Belum ada listing untuk filter atau kata kunci ini.
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {filteredListings.map((item) => (
+              <div
+                key={item.id}
+                className="grid grid-cols-1 items-center gap-3.5 rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.02)] transition hover:border-blue-200 hover:shadow-[0_6px_20px_rgba(15,23,42,0.05)] lg:grid-cols-[minmax(0,2.3fr)_minmax(0,1.25fr)_minmax(0,1.2fr)_minmax(0,0.9fr)_minmax(0,1.35fr)] lg:gap-4"
+              >
+                {/* Unit & Proyek */}
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <div className="relative h-14 w-20 shrink-0 overflow-hidden rounded-xl border border-slate-200/80 bg-slate-100">
+                    {item.photos[0] ? (
+                      <img
+                        src={item.photos[0].photoUrl}
+                        alt={item.titleType}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-full flex-col items-center justify-center gap-0.5 text-slate-400">
+                        <ImageIcon className="h-4 w-4" />
+                        <span className="text-[9px] font-medium">No Foto</span>
                       </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="font-bold text-[#082c78]">{formatRupiah(item.basePrice)}</div>
-                      <div className="text-xs text-slate-500">
-                        {item.isPriceConfirmed ? '✓ Harga terkonfirmasi' : '⚠ Harga belum konfirmasi'}
-                      </div>
+                    )}
+                    <span className="absolute bottom-1 left-1 inline-flex items-center gap-1 rounded-md bg-slate-900/70 px-1.5 py-0.5 text-[9px] font-semibold text-white backdrop-blur-xs">
+                      <ImageIcon className="h-2.5 w-2.5" />
+                      {item.photos.length} Foto
+                    </span>
+                  </div>
+
+                  <div className="min-w-0">
+                    <div className="truncate text-[13.5px] font-bold text-[#0f172a]">
+                      {item.titleType}{' '}
+                      <span className="text-[11px] font-medium text-slate-400">
+                        ({item.listingCode})
+                      </span>
+                    </div>
+                    <div className="mt-0.5 truncate text-xs text-slate-500">
+                      {item.project.name}
+                      {item.cluster ? ` • ${item.cluster.name}` : ''} •{' '}
+                      {item.project.location}
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-slate-400">
+                      <span>
+                        {item.propertyCategory} • {item.transactionType}
+                      </span>
                       {item.isPromo && (
-                        <span className="mt-1 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
-                          PROMO
+                        <span className="rounded bg-amber-100 px-1.5 py-0.2 text-[9px] font-extrabold text-amber-800 uppercase">
+                          Promo
                         </span>
                       )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="font-semibold text-slate-800">{item.agent.fullName}</div>
-                      <div className="text-xs text-slate-500">{item.agent.teamName}</div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`inline-block rounded-full border px-2.5 py-0.5 text-xs font-bold ${STATUS_BADGE[item.adminStatus]}`}
-                      >
-                        {item.adminStatus}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Harga & Pembayaran */}
+                <div className="min-w-0">
+                  <div className="text-[13.5px] font-extrabold text-[#0f172a]">
+                    {formatRupiah(item.basePrice)}
+                    {item.transactionType === 'RENT' && (
+                      <span className="text-xs font-semibold text-slate-500">
+                        {item.rentPeriod === 'MONTHLY' ? ' / bln' : ' / thn'}
                       </span>
-                      <div className="mt-1 text-[11px] font-semibold text-slate-500">
-                        Unit: {item.availabilityStatus}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-wrap justify-end gap-1.5">
-                        {item.adminStatus === 'DRAFT' && (
-                          <button
-                            type="button"
-                            onClick={() => handleStatusTransition(item, 'APPROVED')}
-                            title="Approve Listing"
-                            className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-700 hover:bg-amber-100"
-                          >
-                            <CheckCircle2 className="h-3.5 w-3.5" /> Approve
-                          </button>
-                        )}
-                        {item.adminStatus === 'APPROVED' && (
-                          <button
-                            type="button"
-                            onClick={() => handleStatusTransition(item, 'PUBLISHED')}
-                            title="Publish ke Website"
-                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 hover:bg-emerald-100"
-                          >
-                            <Eye className="h-3.5 w-3.5" /> Publish
-                          </button>
-                        )}
-                        {(item.adminStatus === 'PUBLISHED' || item.adminStatus === 'APPROVED') && (
-                          <button
-                            type="button"
-                            onClick={() => handleStatusTransition(item, 'ARCHIVED')}
-                            title="Arsipkan"
-                            className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700 hover:bg-slate-200"
-                          >
-                            <Archive className="h-3.5 w-3.5" /> Arsip
-                          </button>
-                        )}
-                        {item.adminStatus === 'ARCHIVED' && (
-                          <button
-                            type="button"
-                            onClick={() => handleStatusTransition(item, 'DRAFT')}
-                            title="Kembalikan ke Draft"
-                            className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700 hover:bg-blue-100"
-                          >
-                            <RotateCcw className="h-3.5 w-3.5" /> Draft
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => openEditModal(item)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-bold text-slate-700 hover:bg-slate-50"
-                        >
-                          <Edit3 className="h-3.5 w-3.5" /> Edit
-                        </button>
-                        {(item.adminStatus === 'DRAFT' || item.adminStatus === 'ARCHIVED') && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setDeleteTarget(item);
-                              setDeleteConfirmText('');
-                            }}
-                            className="inline-flex items-center gap-1 rounded-lg bg-rose-50 px-2.5 py-1 text-xs font-bold text-rose-700 hover:bg-rose-100"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" /> Hapus
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                    )}
+                  </div>
+                  <div className="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-slate-500">
+                    {item.isPriceConfirmed ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                        <span>Harga terkonfirmasi</span>
+                      </>
+                    ) : (
+                      <>
+                        <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+                        <span>Harga belum konfirmasi</span>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {/* Agen PIC */}
+                <div className="flex min-w-0 items-center gap-2.5">
+                  {item.agent.photoUrl ? (
+                    <img
+                      src={item.agent.photoUrl}
+                      alt={item.agent.fullName}
+                      className="h-8 w-8 shrink-0 rounded-full border border-slate-200 object-cover"
+                    />
+                  ) : (
+                    <div
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold ${getAvatarTint(
+                        item.agent.fullName
+                      )}`}
+                    >
+                      {getInitials(item.agent.fullName)}
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <div className="truncate text-xs font-bold text-[#0f172a]">
+                      {item.agent.fullName}
+                    </div>
+                    <div className="truncate text-[11px] text-slate-500">
+                      {item.agent.teamName}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Status */}
+                <div className="flex flex-row items-center gap-2 lg:flex-col lg:items-start lg:gap-1">
+                  <span
+                    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide uppercase ${STATUS_BADGE[item.adminStatus]}`}
+                  >
+                    {item.adminStatus}
+                  </span>
+                  <div className="text-[11px] font-medium text-slate-500">
+                    Unit: {formatAvailabilityLabel(item.availabilityStatus)}
+                  </div>
+                </div>
+
+                {/* Aksi */}
+                <div className="flex flex-wrap items-center gap-1.5 lg:justify-end">
+                  {item.adminStatus === 'DRAFT' && (
+                    <button
+                      type="button"
+                      onClick={() => handleStatusTransition(item, 'APPROVED')}
+                      title="Approve Listing"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-blue-200 bg-blue-50/70 px-2.5 py-1.5 text-[11px] font-bold text-[#2563eb] transition hover:bg-blue-100"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" /> Approve
+                    </button>
+                  )}
+                  {item.adminStatus === 'APPROVED' && (
+                    <button
+                      type="button"
+                      onClick={() => handleStatusTransition(item, 'PUBLISHED')}
+                      title="Publish ke Website"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-emerald-700 transition hover:bg-emerald-100"
+                    >
+                      <Eye className="h-3.5 w-3.5" /> Publish
+                    </button>
+                  )}
+                  {item.adminStatus === 'PUBLISHED' && (
+                    <button
+                      type="button"
+                      onClick={() => handleStatusTransition(item, 'ARCHIVED')}
+                      title="Arsipkan"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-bold text-slate-700 transition hover:bg-slate-100"
+                    >
+                      <Archive className="h-3.5 w-3.5" /> Arsip
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(item)}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
+                  >
+                    <Edit3 className="h-3.5 w-3.5 text-slate-500" /> Edit
+                  </button>
+                  {(item.adminStatus === 'DRAFT' || item.adminStatus === 'ARCHIVED') && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDeleteTarget(item);
+                        setDeleteConfirmText('');
+                        setDeleteStep(1);
+                      }}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-rose-200/80 bg-rose-50/70 px-2.5 py-1.5 text-[11px] font-bold text-rose-600 transition hover:bg-rose-100"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" /> Hapus
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Modal Create/Edit Listing */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
+        <div className="animate-modal-fade fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[2px]">
+          <div className="animate-modal-scale max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-lg font-extrabold text-[#082c78]">
                 {form.id ? `Edit Listing (${form.listingCode})` : 'Tambah Listing Baru'}
@@ -976,39 +1232,72 @@ export default function ListingManager() {
 
       {/* Double Confirmation Delete Modal */}
       {deleteTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+        <div className="animate-modal-fade fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-[2px]">
+          <div className="animate-modal-scale w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
             <h3 className="text-base font-extrabold text-rose-700">
-              Konfirmasi Hapus Permanen
+              {deleteStep === 1
+                ? 'Konfirmasi Hapus Permanen (Tahap 1/2)'
+                : 'Konfirmasi Akhir Hapus Permanen (Tahap 2/2)'}
             </h3>
-            <p className="mt-2 text-xs text-slate-600">
-              Tindakan ini tidak dapat dibatalkan dan akan tercatat di Audit Log. Ketik kode listing{' '}
-              <span className="font-bold text-slate-900">{deleteTarget.listingCode}</span> untuk
-              melanjutkan:
-            </p>
-            <input
-              value={deleteConfirmText}
-              onChange={(e) => setDeleteConfirmText(e.target.value)}
-              placeholder={deleteTarget.listingCode}
-              className="mt-3 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-rose-500"
-            />
-            <div className="mt-4 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setDeleteTarget(null)}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                disabled={deleteConfirmText !== deleteTarget.listingCode}
-                onClick={handlePermanentDelete}
-                className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-40"
-              >
-                Hapus Permanen
-              </button>
-            </div>
+            {deleteStep === 1 ? (
+              <>
+                <p className="mt-2 text-xs text-slate-600">
+                  Tindakan ini tidak dapat dibatalkan dan akan tercatat di Audit Log. Ketik kode listing{' '}
+                  <span className="font-bold text-slate-900">{deleteTarget.listingCode}</span> untuk
+                  melanjutkan:
+                </p>
+                <input
+                  value={deleteConfirmText}
+                  onChange={(e) => setDeleteConfirmText(e.target.value)}
+                  placeholder={deleteTarget.listingCode}
+                  className="mt-3 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-rose-500"
+                />
+                <div className="mt-4 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeleteTarget(null);
+                      setDeleteStep(1);
+                    }}
+                    className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deleteConfirmText !== deleteTarget.listingCode}
+                    onClick={() => setDeleteStep(2)}
+                    className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-40"
+                  >
+                    Lanjutkan
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="mt-2 text-xs text-slate-600">
+                  Anda akan menghapus permanen listing{' '}
+                  <span className="font-bold text-slate-900">{deleteTarget.listingCode}</span>.
+                  Data yang dihapus tidak dapat dipulihkan kembali. Lanjutkan penghapusan?
+                </p>
+                <div className="mt-4 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setDeleteStep(1)}
+                    className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600"
+                  >
+                    Kembali
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handlePermanentDelete}
+                    className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700"
+                  >
+                    Ya, Hapus Permanen
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}

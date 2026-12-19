@@ -15,20 +15,28 @@ export async function GET(req: NextRequest) {
   const dateParam = searchParams.get('date');
 
   try {
-    const reports = await prisma.adminWorkReport.findMany({
-      where: dateParam ? { reportDate: new Date(dateParam) } : undefined,
-      orderBy: [{ reportDate: 'desc' }, { id: 'desc' }],
-      take: 100,
-      include: {
-        admin: { select: { id: true, name: true, email: true } },
-      },
-    });
+    const where = dateParam ? { reportDate: new Date(dateParam) } : undefined;
+    const [reports, total, completed] = await Promise.all([
+      prisma.adminWorkReport.findMany({
+        where,
+        orderBy: [{ reportDate: 'desc' }, { id: 'desc' }],
+        take: 100,
+        include: {
+          admin: { select: { id: true, name: true, email: true } },
+        },
+      }),
+      prisma.adminWorkReport.count({ where }),
+      prisma.adminWorkReport.count({
+        where: { ...where, isCompleted: true },
+      }),
+    ]);
 
     return NextResponse.json({
       reports: reports.map((r) => ({
         ...r,
         reportDate: r.reportDate.toISOString().slice(0, 10),
       })),
+      summary: { total, completed, pending: total - completed },
     });
   } catch (error) {
     console.error('[admin/reports GET]', error);

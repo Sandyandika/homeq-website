@@ -3,7 +3,7 @@
 Dokumen ini mencatat progres penyelarasan implementasi dengan
 [PRD HomeQ](../product_requirements_document_prd_homeq.md).
 
-Terakhir diperbarui: 12 Desember 2026.
+Terakhir diperbarui: 18 Desember 2026.
 
 ## Status Ringkas
 
@@ -14,7 +14,7 @@ Terakhir diperbarui: 12 Desember 2026.
 | Insight website | Selesai | Properti paling dilihat dan klik WhatsApp dihitung per listing. |
 | Ekspor PPT insight | Selesai | PPT berisi KPI, tren trafik/KPR, grafik properti, dan leaderboard bank. |
 | HOMEQ REWARDS | Selesai untuk alur yang telah disepakati | Pendaftaran tidak lagi memberi tiket/referral otomatis; transaksi disahkan Admin. |
-| Status listing | Sebagian selesai | API sudah membatasi transisi linear, tetapi UI memiliki beberapa kontrol yang perlu diselaraskan. |
+| Status listing | Selesai | API dan UI sudah selaras pada alur linear `DRAFT -> APPROVED -> PUBLISHED -> ARCHIVED`. |
 | Migrasi Prisma | Selesai | Histori migration baseline dan migration transaksi Rewards tersedia. |
 | Backup harian | Sebagian selesai | Workflow, enkripsi, dan lifecycle 30 hari tersedia; konfigurasi cloud dan restore perlu dilakukan. |
 | Pengujian penerimaan | Sebagian selesai | 12 unit/acceptance test tersedia; belum ada suite browser Playwright. |
@@ -177,19 +177,7 @@ Test tersedia di [src/lib](../src/lib) mencakup:
 
 ### Prioritas Tinggi
 
-1. Sinkronkan tombol UI listing dengan alur API:
-   - Hilangkan `APPROVED -> ARCHIVED` dari aksi UI.
-   - Hilangkan `ARCHIVED -> DRAFT`.
-   - Pertahankan `PUBLISHED -> ARCHIVED`.
-2. Hentikan fallback penyimpanan gambar lokal pada produksi.
-   - Saat ini storage akan menyimpan ke `public/uploads` jika kredensial cloud
-     belum tersedia.
-   - Produksi sebaiknya gagal dengan error konfigurasi dan tidak menulis media
-     ke filesystem aplikasi.
-3. Perkuat validasi server KPR:
-   - Tolak tenor di luar `minTenorYears`–`maxTenorYears`.
-   - Validasi DP terhadap minimum DP listing saat `listingId` diberikan.
-4. Terapkan migration Prisma ke database produksi setelah backup dan baseline
+1. Terapkan migration Prisma ke database produksi setelah backup dan baseline
    schema benar-benar diverifikasi.
 
 ### Prioritas Sedang
@@ -197,8 +185,7 @@ Test tersedia di [src/lib](../src/lib) mencakup:
 1. Tambahkan retention policy/bucket retention untuk AuditLog minimal 2 tahun.
 2. Tambahkan perlindungan append-only pada database atau role database yang
    tidak dapat melakukan UPDATE/DELETE pada audit log.
-3. Tambahkan tahap konfirmasi eksplisit kedua pada hapus permanen listing.
-4. Konfigurasi secrets dan variables GitHub untuk backup:
+3. Konfigurasi secrets dan variables GitHub untuk backup:
    - `HOMEQ_DATABASE_URL`
    - `BACKUP_ACCESS_KEY_ID`
    - `BACKUP_SECRET_ACCESS_KEY`
@@ -206,9 +193,9 @@ Test tersedia di [src/lib](../src/lib) mencakup:
    - `BACKUP_S3_BUCKET`
    - `BACKUP_AWS_REGION`
    - `BACKUP_S3_ENDPOINT` apabila menggunakan R2/S3-compatible storage
-5. Terapkan lifecycle object bucket dengan aturan 30 hari.
-6. Jalankan restore database dari backup terenkripsi dan periksa integritas data.
-7. Tambahkan suite acceptance browser untuk:
+4. Terapkan lifecycle object bucket dengan aturan 30 hari.
+5. Jalankan restore database dari backup terenkripsi dan periksa integritas data.
+6. Tambahkan suite acceptance browser untuk:
    - Footer dan nomor telepon tidak tampil sebagai teks.
    - Respons 401/403 pada endpoint mutasi.
    - Alur cluster multi-cluster.
@@ -218,14 +205,20 @@ Test tersedia di [src/lib](../src/lib) mencakup:
 
 ### Prioritas Rendah
 
-1. Migrasikan `src/middleware.ts` ke konfigurasi proxy Next.js 16 untuk
-   menghilangkan peringatan build deprekasi.
-2. Tambahkan validasi nomor WhatsApp member secara konsisten jika diputuskan
+1. Tambahkan validasi nomor WhatsApp member secara konsisten jika diputuskan
    bahwa nomor member perlu format yang sama dengan agen.
-3. Tambahkan tes DB/integrasi nyata dengan database MySQL untuk migration,
+2. Tambahkan tes DB/integrasi nyata dengan database MySQL untuk migration,
    transaksi Rewards, dan status listing.
 
 ## Riwayat Perubahan Dokumen
+
+### 18 Desember 2026
+
+- Tombol UI status listing diselaraskan dengan alur linear API (`DRAFT -> APPROVED -> PUBLISHED -> ARCHIVED`).
+- Fallback penyimpanan gambar lokal dihentikan pada environment produksi (`NODE_ENV === "production"`).
+- Validasi server KPR diperkuat untuk rentang tenor program dan minimum DP listing.
+- Konfirmasi eksplisit tahap kedua ditambahkan pada modal hapus permanen listing.
+- `src/middleware.ts` dimigrasikan ke `src/proxy.ts` sesuai konvensi Next.js 16; `npm run typecheck`, `npm test` (12/12), dan `npm run build` lulus.
 
 ### 12 Desember 2026
 

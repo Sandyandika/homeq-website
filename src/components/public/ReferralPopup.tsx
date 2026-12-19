@@ -1,26 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import Image from "next/image";
+import Link from "next/link";
+import { X } from "lucide-react";
 
 const POPUP_STORAGE_KEY = "homeq_referral_popup_seen_v1";
 
 export function ReferralPopup() {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
 
+  // Mode preview: tampil setiap refresh agar mudah dicek.
+  // Aktifkan kembali pengecekan localStorage saat siap produksi.
   useEffect(() => {
-    try {
-      if (localStorage.getItem(POPUP_STORAGE_KEY) === "1") {
-        return;
-      }
-    } catch {
-      // Abaikan jika storage diblokir
-    }
-
     const timer = window.setTimeout(() => {
       setOpen(true);
-    }, 5000);
+    }, 500);
 
     return () => window.clearTimeout(timer);
   }, []);
@@ -45,79 +40,44 @@ export function ReferralPopup() {
     }
   }
 
-  function handleCta() {
-    handleClose();
-    router.push("/login");
-  }
-
   if (!open) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+      className="animate-modal-fade fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
-      aria-labelledby="tpReferralTitle"
+      aria-label="Promo Gebyar HomeQ"
       onClick={(e) => {
         if (e.target === e.currentTarget) handleClose();
       }}
     >
-      {/* Kartu rasio 4:5 sesuai spesifikasi PRD 4.5 */}
-      <section className="relative flex aspect-[4/5] w-full max-w-[380px] flex-col justify-between overflow-hidden rounded-3xl border border-[#7beaff]/40 bg-gradient-to-b from-[#07266b] via-[#0647d9] to-[#087edb] p-6 text-center text-white shadow-2xl">
+      <div className="flex w-full max-w-[410px] flex-col items-center gap-3.5">
+        <Link
+          href="/login"
+          onClick={handleClose}
+          aria-label="Login ke HomeQ dan cek promo"
+          className="block max-w-full overflow-hidden rounded-2xl shadow-[0_32px_80px_-12px_rgba(4,16,45,0.8)] outline-none transition hover:scale-[1.01] focus-visible:ring-4 focus-visible:ring-white/80"
+        >
+          <Image
+            src="/homeq-promo-dahsyat.jpeg"
+            alt="Gebyar promo HomeQ untuk rumah impian. Klik untuk login dan cek promo."
+            width={768}
+            height={1024}
+            loading="eager"
+            className="block h-auto max-h-[calc(100dvh-7rem)] w-auto max-w-full object-contain"
+          />
+        </Link>
+
         <button
           type="button"
           onClick={handleClose}
-          aria-label="Tutup pop-up"
-          className="absolute top-3.5 right-3.5 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/15 text-base font-bold text-white transition hover:bg-white/25"
+          aria-label="Tutup pop-up promo"
+          className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/30 bg-slate-900/60 text-white shadow-lg backdrop-blur-md transition hover:scale-105 hover:bg-slate-900/85"
         >
-          ✕
+          <X className="h-5 w-5" aria-hidden="true" />
         </button>
-
-        <div className="pt-2">
-          <span className="inline-block rounded-full bg-[#32dff4]/20 px-3 py-1 text-[11px] font-black tracking-[2px] text-[#78f4ff] uppercase">
-            HOMEQ REWARDS
-          </span>
-          <div className="mt-3 text-4xl" aria-hidden="true">
-            🎁
-          </div>
-          <h2 id="tpReferralTitle" className="mt-2 text-2xl font-extrabold">
-            Login &amp; Dapatkan Hadiah!
-          </h2>
-          <p className="mt-2 text-xs leading-relaxed text-[#dceeff]">
-            Login atau daftar untuk memperoleh kode referral pribadi dan
-            kesempatan memenangkan berbagai hadiah menarik!
-          </p>
-        </div>
-
-        {/* Visual Hadiah (Air Fryer, AC, TV, iPhone) */}
-        <div className="my-2 grid grid-cols-2 gap-2 text-xs font-bold">
-          <div className="rounded-xl bg-white/12 p-2.5 backdrop-blur-xs">
-            🍟 Air Fryer
-          </div>
-          <div className="rounded-xl bg-white/12 p-2.5 backdrop-blur-xs">
-            ❄️ AC Inverter
-          </div>
-          <div className="rounded-xl bg-white/12 p-2.5 backdrop-blur-xs">
-            📺 Smart TV
-          </div>
-          <div className="rounded-xl bg-white/12 p-2.5 backdrop-blur-xs">
-            📱 iPhone
-          </div>
-        </div>
-
-        <div>
-          <button
-            type="button"
-            onClick={handleCta}
-            className="w-full cursor-pointer rounded-2xl bg-[#32dff4] py-3 text-sm font-extrabold text-[#06205b] shadow-lg transition hover:brightness-105"
-          >
-            Login &amp; Dapatkan Kode
-          </button>
-          <p className="mt-2.5 text-[10px] text-[#b8deff]">
-            * Syarat dan ketentuan hadiah berlaku.
-          </p>
-        </div>
-      </section>
+      </div>
     </div>
   );
 }

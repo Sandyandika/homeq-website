@@ -38,6 +38,52 @@ export async function POST(request: Request) {
       );
     }
 
+    if (
+      !Number.isInteger(tenorYears) ||
+      tenorYears < program.minTenorYears ||
+      tenorYears > program.maxTenorYears
+    ) {
+      return NextResponse.json(
+        {
+          error: `Tenor KPR harus antara ${program.minTenorYears} hingga ${program.maxTenorYears} tahun untuk program ini.`,
+        },
+        { status: 400 }
+      );
+    }
+
+    let validListingId: number | null = null;
+    if (listingId !== null) {
+      if (!Number.isInteger(listingId) || listingId <= 0) {
+        return NextResponse.json(
+          { error: "ID listing tidak valid." },
+          { status: 400 }
+        );
+      }
+
+      const listing = await prisma.listing.findUnique({
+        where: { id: listingId },
+        select: { id: true, minDp: true },
+      });
+
+      if (!listing) {
+        return NextResponse.json(
+          { error: "Listing tidak ditemukan." },
+          { status: 404 }
+        );
+      }
+
+      if (listing.minDp !== null && dpAmount < Number(listing.minDp)) {
+        return NextResponse.json(
+          {
+            error: `DP minimal untuk properti ini adalah Rp ${Number(listing.minDp).toLocaleString("id-ID")}.`,
+          },
+          { status: 400 }
+        );
+      }
+
+      validListingId = listing.id;
+    }
+
     const principal = propertyPrice - dpAmount;
     const estimatedMonthlyInstallment = calculateAnnuityMonthlyInstallment(
       principal,
@@ -47,7 +93,7 @@ export async function POST(request: Request) {
 
     const record = await prisma.kprSimulationLog.create({
       data: {
-        listingId: listingId && Number.isInteger(listingId) ? listingId : null,
+        listingId: validListingId,
         bankProgramId: program.id,
         propertyPrice,
         dpAmount,

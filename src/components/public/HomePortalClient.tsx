@@ -3,7 +3,11 @@
 import { useEffect, useState, useCallback } from "react";
 import type { SessionUser } from "@/lib/auth";
 import { PublicHeader, type PublicToolTab } from "./PublicHeader";
-import { HeroSection } from "./HeroSection";
+import { HeroSection, PartnerCtaSection } from "./HeroSection";
+import {
+  BankPartnersSection,
+  TrustStatsSection,
+} from "./HomeShowcaseSections";
 import { HotDealsTicker } from "./HotDealsTicker";
 import {
   SearchAndResultsSection,
@@ -119,13 +123,6 @@ export function HomePortalClient({
     }
   }, [filters]);
 
-  function handleQuickSearch(keyword: string) {
-    const next = { ...filters, q: keyword };
-    setFilters(next);
-    runSearch(next);
-    document.getElementById("search")?.scrollIntoView({ behavior: "smooth" });
-  }
-
   const selectToolAndScroll = useCallback((tab: PublicToolTab) => {
     setActiveTool(tab);
     if (tab === "none") {
@@ -159,9 +156,20 @@ export function HomePortalClient({
 
   const hotDeals = allListings.filter((l) => l.isPromo);
   const featuredListings = allListings.filter((l) => l.isFeatured);
+  const lowestFixedRate =
+    bankPrograms.length > 0
+      ? Math.min(...bankPrograms.map((b) => b.fixedRatePercent))
+      : 5.5;
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div
+      className="flex min-h-screen flex-col bg-[#f8f9f6]"
+      style={{
+        backgroundImage:
+          "linear-gradient(to right, rgba(148, 163, 184, 0.13) 1px, transparent 1px), linear-gradient(to bottom, rgba(148, 163, 184, 0.13) 1px, transparent 1px)",
+        backgroundSize: "54px 54px",
+      }}
+    >
       <PublicHeader
         user={user}
         activeTool={activeTool}
@@ -170,10 +178,24 @@ export function HomePortalClient({
       />
 
       <main className="flex-1">
-        <HeroSection onQuickSearch={handleQuickSearch} />
+        <HeroSection
+          filters={filters}
+          onChangeFilters={setFilters}
+          onSearch={runSearch}
+          listingCount={allListings.length}
+          featuredCount={featuredListings.length}
+        />
+
+        <TrustStatsSection
+          projectCount={initialProjects.length}
+          listingCount={allListings.length}
+          bankCount={bankPrograms.length}
+          agentCount={agents.length}
+        />
 
         <HotDealsTicker
-          items={hotDeals.slice(0, 8)}
+          items={hotDeals.slice(0, 12)}
+          lowestFixedRate={lowestFixedRate}
           onOpenHotDeals={() => selectToolAndScroll("hotDeals")}
         />
 
@@ -184,16 +206,25 @@ export function HomePortalClient({
           featuredListings={featuredListings}
           bankPrograms={bankPrograms}
           agents={agents}
+          lowestFixedRate={lowestFixedRate}
         />
 
         <SearchAndResultsSection
           filters={filters}
           onChangeFilters={setFilters}
-          onSearch={() => runSearch()}
+          onSearch={runSearch}
           projects={projects}
           loading={loading}
           error={searchError}
+          lowestFixedRate={lowestFixedRate}
         />
+
+        <BankPartnersSection
+          bankPrograms={bankPrograms}
+          onOpenKprCalculator={() => selectToolAndScroll("kpr")}
+        />
+
+        <PartnerCtaSection />
       </main>
 
       <ComplaintAndFooter
